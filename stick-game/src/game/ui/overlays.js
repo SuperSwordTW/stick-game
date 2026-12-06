@@ -64,7 +64,7 @@ export function openHelp (scene, opts = {})
             ['build', '互動', '搖樹・工作臺・塔台', ['E']],
             ['weapon_shield', '格擋', '拿著盾牌時', ['RMB']],
             ['repair', '修補回血', `消耗 ${REPAIR_COST} 根樹枝`, ['R']],
-            ['pedestal', '建造', '拒馬・塔台', ['B']],
+            ['pedestal_intact', '建造', '拒馬・塔台', ['B']],
             ['weapon_sword', '切換武器', '數字鍵或滑鼠滾輪', ['1-9']],
             ['ui_icon_bag', '背包', '', ['Tab']],
             ['campfire', '開始夜晚', '在營火旁', ['N']],

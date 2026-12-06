@@ -1,54 +1,504 @@
 {
  "assets": [
   {
-   "k": "title_bg",
-   "file": "ui/title_screen.jpg",
+   "k": "bg_menu",
+   "file": "ui/背景/主選單背景.png",
    "type": "image",
-   "w": 1024,
-   "h": 768,
+   "w": 960,
+   "h": 540,
    "key": false,
-   "label": "TITLE SCREEN",
-   "color": "#1d2b1f"
+   "art": true,
+   "ui": true
   },
   {
-   "k": "story_bg",
-   "file": "ui/story_panel.jpg",
+   "k": "bg_bench",
+   "file": "ui/背景/工作臺背景.png",
    "type": "image",
-   "w": 1024,
-   "h": 768,
+   "w": 960,
+   "h": 540,
    "key": false,
-   "label": "STORY PANEL",
-   "color": "#20160f"
+   "art": true,
+   "ui": true
   },
   {
-   "k": "bench_bg",
-   "file": "ui/crafting_bench_bg.jpg",
+   "k": "bg_win",
+   "file": "ui/背景/過關背景.png",
    "type": "image",
-   "w": 1024,
-   "h": 768,
+   "w": 960,
+   "h": 540,
    "key": false,
-   "label": "CRAFTING BENCH UI",
-   "color": "#3a2a1a"
+   "art": true,
+   "ui": true
   },
   {
-   "k": "gameover_bg",
-   "file": "ui/game_over.jpg",
+   "k": "bg_fail_camp",
+   "file": "ui/背景/失敗背景_營地失守.png",
    "type": "image",
-   "w": 1024,
-   "h": 768,
+   "w": 960,
+   "h": 540,
    "key": false,
-   "label": "GAME OVER",
-   "color": "#2a0d0d"
+   "art": true,
+   "ui": true
   },
   {
-   "k": "victory_bg",
-   "file": "ui/victory.jpg",
+   "k": "bg_fail_puppet",
+   "file": "ui/背景/失敗背景_散架.png",
    "type": "image",
-   "w": 1024,
-   "h": 768,
+   "w": 960,
+   "h": 540,
    "key": false,
-   "label": "VICTORY",
-   "color": "#2d2a10"
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_panel_large",
+   "file": "ui/面板/大型面板.png",
+   "type": "image",
+   "w": 912,
+   "h": 512,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_panel_pause",
+   "file": "ui/面板/暫停面板.png",
+   "type": "image",
+   "w": 360,
+   "h": 330,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_panel_result",
+   "file": "ui/面板/結算面板.png",
+   "type": "image",
+   "w": 480,
+   "h": 320,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_panel_recog",
+   "file": "ui/面板/辨識結果框.png",
+   "type": "image",
+   "w": 264,
+   "h": 300,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_panel_detail",
+   "file": "ui/面板/物品詳情框.png",
+   "type": "image",
+   "w": 272,
+   "h": 368,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_panel_dialog",
+   "file": "ui/面板/對話框.png",
+   "type": "image",
+   "w": 640,
+   "h": 160,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_title_plank",
+   "file": "ui/面板/標題牌.png",
+   "type": "image",
+   "w": 480,
+   "h": 128,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_btn",
+   "file": "ui/按鈕/按鈕底圖_一般.png",
+   "type": "image",
+   "w": 192,
+   "h": 64,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_btn_hover",
+   "file": "ui/按鈕/按鈕底圖_滑過.png",
+   "type": "image",
+   "w": 192,
+   "h": 64,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_btn_down",
+   "file": "ui/按鈕/按鈕底圖_按下.png",
+   "type": "image",
+   "w": 192,
+   "h": 64,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_tab",
+   "file": "ui/按鈕/分頁標籤_一般.png",
+   "type": "image",
+   "w": 144,
+   "h": 48,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_tab_sel",
+   "file": "ui/按鈕/分頁標籤_選取.png",
+   "type": "image",
+   "w": 144,
+   "h": 48,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_icon_rot_l",
+   "file": "ui/按鈕/圖示_左轉.png",
+   "type": "image",
+   "w": 48,
+   "h": 48,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_icon_rot_r",
+   "file": "ui/按鈕/圖示_右轉.png",
+   "type": "image",
+   "w": 48,
+   "h": 48,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_icon_pause",
+   "file": "ui/按鈕/圖示_暫停.png",
+   "type": "image",
+   "w": 48,
+   "h": 48,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_icon_clear",
+   "file": "ui/按鈕/圖示_清空.png",
+   "type": "image",
+   "w": 48,
+   "h": 48,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_icon_remove",
+   "file": "ui/按鈕/圖示_移除.png",
+   "type": "image",
+   "w": 48,
+   "h": 48,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_icon_flip",
+   "file": "ui/按鈕/圖示_翻轉.png",
+   "type": "image",
+   "w": 48,
+   "h": 48,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_icon_bag",
+   "file": "ui/按鈕/圖示_背包.png",
+   "type": "image",
+   "w": 48,
+   "h": 48,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_icon_back",
+   "file": "ui/按鈕/圖示_返回.png",
+   "type": "image",
+   "w": 48,
+   "h": 48,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_icon_close",
+   "file": "ui/按鈕/圖示_關閉.png",
+   "type": "image",
+   "w": 48,
+   "h": 48,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_slot",
+   "file": "ui/合成/材料格.png",
+   "type": "image",
+   "w": 64,
+   "h": 64,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_slot_sel",
+   "file": "ui/合成/材料格_選取.png",
+   "type": "image",
+   "w": 64,
+   "h": 64,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_gem_slot",
+   "file": "ui/合成/寶石鑲嵌格.png",
+   "type": "image",
+   "w": 48,
+   "h": 48,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_mat_panel",
+   "file": "ui/合成/材料欄面板.png",
+   "type": "image",
+   "w": 200,
+   "h": 430,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_board",
+   "file": "ui/合成/組裝台底圖.png",
+   "type": "image",
+   "w": 440,
+   "h": 300,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_gembar_frame",
+   "file": "ui/寶石能量條/寶石能量條_框.png",
+   "type": "image",
+   "w": 160,
+   "h": 20,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_gembar_fill",
+   "file": "ui/寶石能量條/寶石能量條_填充.png",
+   "type": "image",
+   "w": 160,
+   "h": 20,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_key",
+   "file": "ui/操作說明/鍵帽.png",
+   "type": "image",
+   "w": 48,
+   "h": 48,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_key_wide",
+   "file": "ui/操作說明/鍵帽_寬.png",
+   "type": "image",
+   "w": 96,
+   "h": 48,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_mouse_l",
+   "file": "ui/操作說明/滑鼠_左鍵.png",
+   "type": "image",
+   "w": 48,
+   "h": 64,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_mouse_r",
+   "file": "ui/操作說明/滑鼠_右鍵.png",
+   "type": "image",
+   "w": 48,
+   "h": 64,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_bar_hp_frame",
+   "file": "ui/血條/主角血條_框.png",
+   "type": "image",
+   "w": 200,
+   "h": 24,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_bar_hp_fill",
+   "file": "ui/血條/主角血條_填充.png",
+   "type": "image",
+   "w": 168,
+   "h": 12,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_bar_camp_frame",
+   "file": "ui/血條/營地血條_框.png",
+   "type": "image",
+   "w": 200,
+   "h": 24,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_bar_camp_fill",
+   "file": "ui/血條/營地血條_填充.png",
+   "type": "image",
+   "w": 168,
+   "h": 12,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_bar_boss_frame",
+   "file": "ui/血條/Boss血條_框.png",
+   "type": "image",
+   "w": 480,
+   "h": 24,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_bar_boss_fill",
+   "file": "ui/血條/Boss血條_填充.png",
+   "type": "image",
+   "w": 448,
+   "h": 12,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_chapter_1",
+   "file": "ui/選關/第1章縮圖.png",
+   "type": "image",
+   "w": 192,
+   "h": 108,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_chapter_2",
+   "file": "ui/選關/第2章縮圖.png",
+   "type": "image",
+   "w": 192,
+   "h": 108,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_chapter_3",
+   "file": "ui/選關/第3章縮圖.png",
+   "type": "image",
+   "w": 192,
+   "h": 108,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_chapter_4",
+   "file": "ui/選關/第4章縮圖.png",
+   "type": "image",
+   "w": 192,
+   "h": 108,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_lock",
+   "file": "ui/選關/鎖頭.png",
+   "type": "image",
+   "w": 64,
+   "h": 64,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_card",
+   "file": "ui/選關/關卡卡片框.png",
+   "type": "image",
+   "w": 212,
+   "h": 184,
+   "key": false,
+   "art": true,
+   "ui": true
+  },
+  {
+   "k": "ui_card_sel",
+   "file": "ui/選關/關卡卡片框_選取.png",
+   "type": "image",
+   "w": 212,
+   "h": 184,
+   "key": false,
+   "art": true,
+   "ui": true
   },
   {
    "k": "tile_dirt",
@@ -131,25 +581,41 @@
    "label": "yellow_flower"
   },
   {
-   "k": "house",
-   "file": "world/carpenter_house.jpg",
+   "k": "house_intact",
+   "file": "world/carpenter_house_intact.png",
    "type": "image",
-   "w": 220,
-   "h": 180,
+   "w": 256,
+   "h": 256,
    "key": true,
-   "label": "HOUSE",
-   "color": "#8a6040"
+   "art": true
+  },
+  {
+   "k": "house_damaged",
+   "file": "world/carpenter_house_damaged.png",
+   "type": "image",
+   "w": 256,
+   "h": 256,
+   "key": true,
+   "art": true
+  },
+  {
+   "k": "house_crumbling",
+   "file": "world/carpenter_house_crumbbling.png",
+   "type": "image",
+   "w": 256,
+   "h": 256,
+   "key": true,
+   "art": true
   },
   {
    "k": "campfire",
    "file": "world/campfire.jpg",
    "type": "sheet",
-   "w": 64,
-   "h": 64,
+   "w": 96,
+   "h": 96,
    "frames": 4,
-   "key": true,
-   "label": "fire",
-   "color": "#ff8a2a"
+   "key": false,
+   "art": true
   },
   {
    "k": "bench",
@@ -227,14 +693,76 @@
    "color": "#9a9a9a"
   },
   {
-   "k": "pedestal",
-   "file": "world/pedestal.jpg",
+   "k": "pedestal_intact",
+   "file": "world/塔台_完好.png",
    "type": "image",
-   "w": 64,
-   "h": 64,
-   "key": true,
-   "label": "PEDESTAL",
-   "color": "#7a6a5a"
+   "w": 128,
+   "h": 160,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "pedestal_damaged",
+   "file": "world/塔台_受損.png",
+   "type": "image",
+   "w": 128,
+   "h": 160,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "pedestal_crumbling",
+   "file": "world/塔台_快倒.png",
+   "type": "image",
+   "w": 128,
+   "h": 160,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "pedestal_build1",
+   "file": "world/塔台_建造中1.png",
+   "type": "image",
+   "w": 128,
+   "h": 160,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "pedestal_build2",
+   "file": "world/塔台_建造中2.png",
+   "type": "image",
+   "w": 128,
+   "h": 160,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "pedestal_wreck",
+   "file": "world/塔台_毀壞殘骸.png",
+   "type": "image",
+   "w": 128,
+   "h": 160,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "pedestal_ghost_ok",
+   "file": "world/塔台_放置預覽_可建.png",
+   "type": "image",
+   "w": 128,
+   "h": 160,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "pedestal_ghost_bad",
+   "file": "world/塔台_放置預覽_不可建.png",
+   "type": "image",
+   "w": 128,
+   "h": 160,
+   "key": false,
+   "art": true
   },
   {
    "k": "barricade",
@@ -247,50 +775,104 @@
    "color": "#7a5030"
   },
   {
-   "k": "eyes",
-   "file": "fx/eyes_in_dark.jpg",
-   "type": "image",
-   "w": 32,
-   "h": 16,
-   "key": true,
-   "label": "",
-   "color": "#ffee55"
-  },
-  {
    "k": "zhizhi_idle",
-   "file": "characters/zhizhi_idle.jpg",
+   "file": "characters/小木偶_待機.png",
    "type": "sheet",
-   "w": 48,
-   "h": 64,
-   "frames": 4,
+   "w": 96,
+   "h": 96,
+   "frames": 6,
    "key": true,
-   "label": "ZHIZHI",
-   "color": "#c8a070",
-   "anim": "idle"
+   "art": true
   },
   {
    "k": "zhizhi_walk",
-   "file": "characters/zhizhi_walk.jpg",
+   "file": "characters/小木偶_走路.png",
    "type": "sheet",
-   "w": 48,
-   "h": 64,
-   "frames": 4,
+   "w": 96,
+   "h": 96,
+   "frames": 12,
    "key": true,
-   "label": "ZHIZHI",
-   "color": "#c8a070",
-   "anim": "walk"
+   "art": true
   },
   {
-   "k": "zhizhi_hurt",
-   "file": "characters/zhizhi_hurt.jpg",
+   "k": "zhizhi_slash",
+   "file": "characters/小木偶_揮砍.png",
    "type": "sheet",
-   "w": 48,
-   "h": 64,
-   "frames": 2,
+   "w": 96,
+   "h": 96,
+   "frames": 12,
    "key": true,
-   "label": "OUCH",
-   "color": "#c8a070",
-   "anim": "hurt"
+   "art": true
+  },
+  {
+   "k": "zhizhi_thrust",
+   "file": "characters/小木偶_突刺.png",
+   "type": "sheet",
+   "w": 96,
+   "h": 96,
+   "frames": 9,
+   "key": true,
+   "art": true
+  },
+  {
+   "k": "zhizhi_shoot",
+   "file": "characters/小木偶_射擊.png",
+   "type": "sheet",
+   "w": 96,
+   "h": 96,
+   "frames": 12,
+   "key": true,
+   "art": true
+  },
+  {
+   "k": "zhizhi_repair",
+   "file": "characters/小木偶_修補回血.png",
+   "type": "sheet",
+   "w": 96,
+   "h": 96,
+   "frames": 12,
+   "key": true,
+   "art": true
+  },
+  {
+   "k": "zhizhi_build",
+   "file": "characters/小木偶_撿取建造.png",
+   "type": "sheet",
+   "w": 96,
+   "h": 96,
+   "frames": 12,
+   "key": true,
+   "art": true
+  },
+  {
+   "k": "zhizhi_death",
+   "file": "characters/小木偶_散架死亡.png",
+   "type": "sheet",
+   "w": 96,
+   "h": 96,
+   "frames": 5,
+   "key": true,
+   "art": true
+  },
+  {
+   "k": "zhizhi_trail_slash",
+   "file": "attack_animation/揮砍刀光.png",
+   "type": "sheet",
+   "w": 144,
+   "h": 144,
+   "frames": 12,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "zhizhi_trail_thrust",
+   "file": "attack_animation/突刺刀光.png",
+   "type": "sheet",
+   "w": 144,
+   "h": 144,
+   "frames": 9,
+   "key": false,
+   "art": true
   },
   {
    "k": "termite_move",
@@ -572,14 +1154,104 @@
    "color": "#ffe080"
   },
   {
-   "k": "proj_orb",
-   "file": "projectiles/orb.jpg",
-   "type": "image",
-   "w": 20,
-   "h": 20,
-   "key": true,
-   "label": "",
-   "color": "#ffffff"
+   "k": "proj_orb_lightning",
+   "file": "projectiles/電法球_飛行.png",
+   "type": "sheet",
+   "w": 64,
+   "h": 64,
+   "frames": 4,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "fx_orb_hit_lightning",
+   "file": "projectiles/電法球_命中.png",
+   "type": "sheet",
+   "w": 96,
+   "h": 96,
+   "frames": 4,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "proj_orb_poison",
+   "file": "projectiles/毒法球_飛行.png",
+   "type": "sheet",
+   "w": 64,
+   "h": 64,
+   "frames": 4,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "fx_orb_hit_poison",
+   "file": "projectiles/毒法球_命中.png",
+   "type": "sheet",
+   "w": 96,
+   "h": 96,
+   "frames": 4,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "proj_orb_fire",
+   "file": "projectiles/火法球_飛行.png",
+   "type": "sheet",
+   "w": 64,
+   "h": 64,
+   "frames": 4,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "fx_orb_hit_fire",
+   "file": "projectiles/火法球_命中.png",
+   "type": "sheet",
+   "w": 96,
+   "h": 96,
+   "frames": 4,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "proj_orb_water",
+   "file": "projectiles/水法球_飛行.png",
+   "type": "sheet",
+   "w": 64,
+   "h": 64,
+   "frames": 4,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "fx_orb_hit_water",
+   "file": "projectiles/水法球_命中.png",
+   "type": "sheet",
+   "w": 96,
+   "h": 96,
+   "frames": 4,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "proj_orb_ice",
+   "file": "projectiles/冰法球_飛行.png",
+   "type": "sheet",
+   "w": 64,
+   "h": 64,
+   "frames": 4,
+   "key": false,
+   "art": true
+  },
+  {
+   "k": "fx_orb_hit_ice",
+   "file": "projectiles/冰法球_命中.png",
+   "type": "sheet",
+   "w": 96,
+   "h": 96,
+   "frames": 4,
+   "key": false,
+   "art": true
   },
   {
    "k": "branch_fork_1",
@@ -1303,69 +1975,129 @@
   },
   {
    "k": "gem_lightning",
-   "file": "items/gem_lightning.jpg",
+   "file": "items/電寶石_圖示.png",
+   "type": "image",
+   "w": 128,
+   "h": 128,
+   "key": true,
+   "art": true
+  },
+  {
+   "k": "gem_lightning_drop",
+   "file": "items/電寶石_掉落.png",
    "type": "image",
    "w": 32,
    "h": 32,
    "key": true,
-   "label": "",
-   "color": "#ffe23a",
-   "gen": "gem"
+   "art": true
   },
   {
    "k": "gem_poison",
-   "file": "items/gem_poison.jpg",
+   "file": "items/毒寶石_圖示.png",
+   "type": "image",
+   "w": 128,
+   "h": 128,
+   "key": true,
+   "art": true
+  },
+  {
+   "k": "gem_poison_drop",
+   "file": "items/毒寶石_掉落.png",
    "type": "image",
    "w": 32,
    "h": 32,
    "key": true,
-   "label": "",
-   "color": "#9b3cff",
-   "gen": "gem"
+   "art": true
   },
   {
    "k": "gem_fire",
-   "file": "items/gem_fire.jpg",
+   "file": "items/火寶石_圖示.png",
+   "type": "image",
+   "w": 128,
+   "h": 128,
+   "key": true,
+   "art": true
+  },
+  {
+   "k": "gem_fire_drop",
+   "file": "items/火寶石_掉落.png",
    "type": "image",
    "w": 32,
    "h": 32,
    "key": true,
-   "label": "",
-   "color": "#ff3b2a",
-   "gen": "gem"
+   "art": true
   },
   {
    "k": "gem_water",
-   "file": "items/gem_water.jpg",
+   "file": "items/水寶石_圖示.png",
+   "type": "image",
+   "w": 128,
+   "h": 128,
+   "key": true,
+   "art": true
+  },
+  {
+   "k": "gem_water_drop",
+   "file": "items/水寶石_掉落.png",
    "type": "image",
    "w": 32,
    "h": 32,
    "key": true,
-   "label": "",
-   "color": "#1f3fae",
-   "gen": "gem"
+   "art": true
   },
   {
    "k": "gem_ice",
-   "file": "items/gem_ice.jpg",
+   "file": "items/冰寶石_圖示.png",
+   "type": "image",
+   "w": 128,
+   "h": 128,
+   "key": true,
+   "art": true
+  },
+  {
+   "k": "gem_ice_drop",
+   "file": "items/冰寶石_掉落.png",
    "type": "image",
    "w": 32,
    "h": 32,
    "key": true,
-   "label": "",
-   "color": "#bfeaff",
-   "gen": "gem"
+   "art": true
   },
   {
    "k": "item_pebbles",
-   "file": "items/pebbles.jpg",
+   "file": "items/石頭_圖示.png",
+   "type": "image",
+   "w": 128,
+   "h": 128,
+   "key": true,
+   "art": true
+  },
+  {
+   "k": "item_pebbles_drop",
+   "file": "items/石頭_掉落.png",
    "type": "image",
    "w": 32,
    "h": 32,
    "key": true,
-   "label": "",
-   "color": "#9a9a9a",
-   "gen": "pebbles"
+   "art": true
+  },
+  {
+   "k": "item_gun_manual",
+   "file": "items/槍製造書_圖示.png",
+   "type": "image",
+   "w": 128,
+   "h": 128,
+   "key": true,
+   "art": true
+  },
+  {
+   "k": "item_gun_manual_drop",
+   "file": "items/槍製造書_掉落.png",
+   "type": "image",
+   "w": 32,
+   "h": 32,
+   "key": true,
+   "art": true
   },
   {
    "k": "item_arrows",
@@ -1377,17 +2109,6 @@
    "label": "",
    "color": "#d8b070",
    "gen": "arrows"
-  },
-  {
-   "k": "item_gun_manual",
-   "file": "items/gun_manual.jpg",
-   "type": "image",
-   "w": 48,
-   "h": 48,
-   "key": true,
-   "label": "GUN",
-   "color": "#5a4a8a",
-   "gen": "book"
   }
  ],
  "weapons": {

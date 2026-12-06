@@ -2,7 +2,7 @@
 // his animations (hand-drawn sheets: one row per facing, see assets.js).
 import { Math as PMath, TintModes } from 'phaser';
 import { WEAPONS } from '../data/weapons.js';
-import { ZHIZHI_ACTIONS } from '../assets.js';
+import { ZHIZHI_ACTIONS, ZHIZHI_TRAILS } from '../assets.js';
 import { weaponTexture } from '../ui/buildArt.js';
 import { S, equipped, changed } from '../state.js';
 
@@ -10,6 +10,7 @@ const SPEED = 175;
 const SPRINT = 1.6;   // speed multiplier while Shift is held
 const CHARGE_MS = 800;
 const ART_SCALE = 0.75;   // 96 px frames (character ~84 px tall) -> ~63 px on screen
+const TRAIL_DEPTH = 3000; // with the other attack VFX (Combat), under the night overlay
 
 // which body animation an attack plays
 const THRUSTS = new Set(['thrust', 'trident', 'shield']);
@@ -44,6 +45,7 @@ export class Player
         this.scripted = false;     // a story animation owns Zhizhi: no moving / attacking (see freeze())
         this.playBody('idle');
 
+        this.trails = [];          // blade trail sprites following him (see trail())
         this.weaponSprite = scene.add.image(x, y, 'weapon_sword').setVisible(false);
         this.chargeBar = scene.add.graphics();
         this.aimPath = scene.add.graphics().setDepth(4001);   // above the night overlay
@@ -128,6 +130,31 @@ export class Player
         if (!this.scripted) this.sprite.play({ key: `zhizhi_${name}_${this.dir}`, startFrame: 0 });
     }
 
+    // Hand-drawn blade trail (attack_animation/ sheets) centred on Zhizhi, in the
+    // row of his facing and mirrored with him. It has the frame count and speed
+    // of his slash / thrust body animation, so the two play in step. Tinted with
+    // the socketed gem's colour like the procedural trails.
+    trail (kind, color = 0xffffff)
+    {
+        const key = `zhizhi_trail_${kind}_${this.dir}`;
+        if (!ZHIZHI_TRAILS[kind] || !this.scene.anims.exists(key)) return;
+        const s = this.scene.add.sprite(this.sprite.x, this.sprite.y, 'zhizhi_trail_' + kind)
+            .setScale(ART_SCALE).setFlipX(this.sprite.flipX).setDepth(TRAIL_DEPTH);
+        if (color !== 0xffffff) s.setTint(color);
+        s.play(key);
+        this.trails.push(s);
+        s.once('animationcomplete', () => {
+            this.trails = this.trails.filter((t) => t !== s);
+            s.destroy();
+        });
+    }
+
+    // trails stay on him while he moves
+    followTrails ()
+    {
+        for (const t of this.trails) t.setPosition(this.sprite.x, this.sprite.y);
+    }
+
     // ------------------------------------------------- scripted animations
     // While `scripted` is set a story animation owns the sprite (dropping off the
     // windowsill, falling apart, reassembling): Zhizhi cannot move, attack or
@@ -151,6 +178,8 @@ export class Player
     {
         const s = this.sprite;
         this.freeze();
+        for (const t of this.trails) t.destroy();
+        this.trails = [];
         s.setFlipX(Math.cos(this.aim) < 0);
         s.play('zhizhi_death');
         if (!reassembleAfter) return;
@@ -214,6 +243,7 @@ export class Player
         if (this.pendingAction) { this.act(this.pendingAction); this.pendingAction = null; }
         this.updateAnim(time, moving);
         s.setDepth(s.y);
+        this.followTrails();
 
         // ---- weapon
         const item = equipped();
@@ -231,7 +261,8 @@ export class Player
     {
         const ready = time >= this.nextAttack;
         const doAttack = (ctx = {}) => {
-            const vis = this.scene.combat.perform(this, item, this.aim, { step: this.step, ...ctx });
+            const trail = (kind, color) => this.trail(kind, color);
+            const vis = this.scene.combat.perform(this, item, this.aim, { step: this.step, trail, ...ctx });
             this.step++;
             this.swing = { ...vis, start: time };
             this.act(attackAction(def));

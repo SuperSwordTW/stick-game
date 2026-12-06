@@ -65,6 +65,9 @@ export const CHAPTERS = [
         hpScale: 1.6,
         blueprints: ['pistol'],
         unlockGuns: true,
+        // the gem quest needs a gem in hand: the only boss with one comes in the
+        // last wave, and a fresh start (or one already socketed) has none
+        startGem: true,
         quests: [
             { id: 'craft_pistol', text: '做一把{槍}（{手槍}或任何一種槍都可以）', check: craftedAny(FAMILIES.gun.ids) },
             { id: 'socket_gem', text: '把寶石鑲到近戰武器上', check: (g) => g.state.flags.socketed }

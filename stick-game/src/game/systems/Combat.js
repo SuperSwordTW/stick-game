@@ -75,7 +75,9 @@ export class Combat
     }
 
     // -------------------------------------------------------------- attacks
-    // src: {x, y}; ctx: { turret, charge (0..1), step }
+    // src: {x, y}; ctx: { turret, charge (0..1), step, trail }
+    // ctx.trail(kind, color): the holder draws its own blade trail ('slash' /
+    // 'thrust', hand-drawn art for Zhizhi) instead of the procedural sweep / thrust.
     // Returns the visual swing description used by the holder to animate the weapon sprite.
     perform (src, item, angle, ctx = {})
     {
@@ -87,25 +89,27 @@ export class Combat
         const time = this.scene.time;
         const step = ctx.step || 0;
         const arc = ctx.turret && def.kind === 'melee' ? Math.max(def.arc, 200) : def.arc;
+        const sweep = (sx, sy, r, a, deg, dir, width, ms) => ctx.trail ? ctx.trail('slash', color) : this.sweep(sx, sy, r, a, deg, dir, color, width, ms);
+        const thrust = (sx, sy, a, len, width) => ctx.trail ? ctx.trail('thrust', color) : this.thrust(sx, sy, a, len, color, width);
 
         switch (def.pattern)
         {
             case 'swing': {
                 const dir = step % 2 ? -1 : 1;
                 this.sectorHit(x, y, angle, def.range, arc, dmg, item, def.knock);
-                this.sweep(x, y, def.range, angle, arc, dir, color, def.heavy ? 16 : 10, def.heavy ? 260 : 150);
+                sweep(x, y, def.range, angle, arc, dir, def.heavy ? 16 : 10, def.heavy ? 260 : 150);
                 if (def.orb && item.gem)
                 {
-                    this.fire(x, y, angle, item, { dmg: dmg * 0.8, proj: 'proj_orb', speed: 520, range: 380, tint: color });
+                    this.fire(x, y, angle, item, { dmg: dmg * 0.8, proj: 'proj_orb_' + item.gem, hit: 'fx_orb_hit_' + item.gem, scale: 0.6, speed: 520, range: 380, knock: 60 });
                 }
                 return { kind: 'swing', arc, dir, ms: def.heavy ? 260 : 150 };
             }
             case 'twin': {
                 this.sectorHit(x, y, angle, def.range, arc, dmg, item, def.knock);
-                this.sweep(x, y, def.range, angle, arc, 1, color, 8, 110);
+                sweep(x, y, def.range, angle, arc, 1, 8, 110);
                 time.delayedCall(140, () => {
                     this.sectorHit(src.x, src.y, angle, def.range, arc, dmg, item, def.knock);
-                    this.sweep(src.x, src.y, def.range, angle, arc, -1, color, 8, 110);
+                    sweep(src.x, src.y, def.range, angle, arc, -1, 8, 110);
                 });
                 return { kind: 'twin', arc, ms: 260 };
             }
@@ -122,15 +126,15 @@ export class Combat
             }
             case 'thrust': {
                 this.lineHit(x, y, angle, def.range, 26, dmg, item, def.knock);
-                this.thrust(x, y, angle, def.range, color, 8);
+                thrust(x, y, angle, def.range, 8);
                 return { kind: 'thrust', ms: 160 };
             }
             case 'trident': {
                 this.lineHit(x, y, angle, def.range, 34, dmg, item, def.knock);
-                this.thrust(x, y, angle, def.range, color, 10);
+                thrust(x, y, angle, def.range, 10);
                 time.delayedCall(170, () => {
                     this.sectorHit(src.x, src.y, angle, def.range * 0.8, 100, dmg * 0.5, item, def.knock * 0.5);
-                    this.sweep(src.x, src.y, def.range * 0.8, angle, 100, 1, color, 8, 120);
+                    sweep(src.x, src.y, def.range * 0.8, angle, 100, 1, 8, 120);
                 });
                 return { kind: 'trident', ms: 300 };
             }
@@ -153,7 +157,7 @@ export class Combat
             }
             case 'shield': {
                 this.lineHit(x, y, angle, def.range, 50, dmg, item, def.knock);
-                this.thrust(x, y, angle, def.range, color, 18);
+                thrust(x, y, angle, def.range, 18);
                 return { kind: 'bash', ms: 180 };
             }
             case 'charge': {
@@ -197,7 +201,11 @@ export class Combat
         const def = WEAPONS[item.id];
         const key = o.proj || def.proj || 'proj_bullet';
         const sx = x + Math.cos(angle) * 22, sy = y + Math.sin(angle) * 22;
-        const spr = this.scene.add.image(sx, sy, key).setRotation(angle).setDepth(FX_DEPTH);
+        // animated projectiles (staff orbs) play their sheet's loop of the same key
+        const anim = this.scene.anims.exists(key);
+        const spr = (anim ? this.scene.add.sprite(sx, sy, key) : this.scene.add.image(sx, sy, key)).setRotation(angle).setDepth(FX_DEPTH);
+        if (anim) spr.play(key);
+        if (o.scale) spr.setScale(o.scale);
         if (o.tint !== undefined) spr.setTint(o.tint);
         const speed = (o.speed || def.speed || 600) * (o.speedMult || 1);
         this.projectiles.push({
@@ -208,7 +216,8 @@ export class Combat
             range: o.range || def.range || 500,
             dist: 0,
             item,
-            knock: key === 'proj_orb' ? 60 : (item.id === 'sniper_rifle' ? 120 : 30)
+            hit: o.hit,   // burst animation where it hits or runs out of range
+            knock: o.knock ?? (item.id === 'sniper_rifle' ? 120 : 30)
         });
     }
 
@@ -238,6 +247,7 @@ export class Combat
             }
             if (dead)
             {
+                if (p.hit) this.burst(p.hit, p.spr.x, p.spr.y, p.spr.scale);
                 p.spr.destroy();
                 this.projectiles.splice(i, 1);
             }
@@ -327,6 +337,15 @@ export class Combat
         g.fillStyle(0xfff2a0, 0.9);
         g.fillCircle(0, 0, 6);
         this.scene.tweens.add({ targets: g, alpha: 0, scale: 1.8, duration: 80, onComplete: () => g.destroy() });
+    }
+
+    // one-shot effect animation that removes itself when done
+    burst (key, x, y, scale = 1)
+    {
+        if (!this.scene.anims.exists(key)) return;
+        const s = this.scene.add.sprite(x, y, key).setDepth(FX_DEPTH).setScale(scale).setRotation(Math.random() * Math.PI * 2);
+        s.play(key);
+        s.once('animationcomplete', () => s.destroy());
     }
 
     woodChips (x, y)

@@ -86,7 +86,20 @@ img('tree_pine', 'world/tree_pine.png', 128, 160, { label: 'PINE', color: '#2f6b
 img('tree_willow', 'world/tree_willow.png', 128, 160, { label: 'WILLOW', color: '#1f5a3a', trunk: '#5a3a1a' });
 img('tree_cherry', 'world/tree_cherry.png', 128, 160, { label: 'CHERRY', color: '#8fbf5a', trunk: '#6b5a3a' });
 img('pebble', 'world/pebble.jpg', 24, 24, { label: '', color: '#9a9a9a' });
-img('pedestal', 'world/pedestal.jpg', 64, 64, { label: 'PEDESTAL', color: '#7a6a5a' });
+// the turret tower (塔台), 128x160 PNGs with alpha, base standing on the bottom
+// edge. One image per state (see Pedestal in systems/Structures.js); the two
+// placement previews come already tinted green / red.
+export const PEDESTAL_ART = {
+    intact:    '完好',
+    damaged:   '受損',
+    crumbling: '快倒',
+    build1:    '建造中1',
+    build2:    '建造中2',
+    wreck:     '毀壞殘骸',
+    ghost_ok:  '放置預覽_可建',
+    ghost_bad: '放置預覽_不可建'
+};
+for (const [k, zh] of Object.entries(PEDESTAL_ART)) img('pedestal_' + k, `world/塔台_${zh}.png`, 128, 160, { key: false, art: true });
 img('barricade', 'world/cheval_de_frise.jpg', 128, 56, { label: 'CHEVAL', color: '#7a5030' });
 
 // --- Protagonist: Zhizhi (Twiggy) -----------------------------------------
@@ -110,6 +123,19 @@ for (const [act, [file, frames]] of Object.entries(ZHIZHI_ACTIONS))
     sheet('zhizhi_' + act, `characters/小木偶_${file}.png`, 96, 96, frames * ZHIZHI_DIRS.length, { art: true });
 }
 sheet('zhizhi_death', 'characters/小木偶_散架死亡.png', 96, 96, 5, { art: true });
+// Blade trails drawn over Zhizhi while he slashes / thrusts (public/assets/
+// attack_animation/). 144x144 frames centred on him, same row order as his
+// sheets (down, up, side) and the same frame count as the matching body
+// action, so they play in step with it (see Player.trail()).
+export const ZHIZHI_TRAILS = {
+    //        file        frames (= body action's)
+    slash:  ['揮砍刀光',   ZHIZHI_ACTIONS.slash[1]],
+    thrust: ['突刺刀光',   ZHIZHI_ACTIONS.thrust[1]]
+};
+for (const [act, [file, frames]] of Object.entries(ZHIZHI_TRAILS))
+{
+    sheet('zhizhi_trail_' + act, `attack_animation/${file}.png`, 144, 144, frames * ZHIZHI_DIRS.length, { key: false, art: true });
+}
 
 // --- Monsters ------------------------------------------------------------------
 // Hand-drawn top-down art in public/assets/monsters/<monster>/, one horizontal
@@ -148,7 +174,14 @@ img('ant_egg', 'monsters/effects/蟻卵.png', 64, 64, { art: true });
 img('proj_arrow', 'projectiles/arrow.jpg', 32, 8, { label: '', color: '#d8b070' });
 img('proj_pebble', 'projectiles/pebble.jpg', 12, 12, { label: '', color: '#aaaaaa' });
 img('proj_bullet', 'projectiles/bullet.jpg', 12, 6, { label: '', color: '#ffe080' });
-img('proj_orb', 'projectiles/orb.jpg', 20, 20, { label: '', color: '#ffffff' });
+// Staff orbs, one per socketed gem (the staff only fires one with a gem in):
+// proj_orb_<gem> flies (4 frames of 64x64, pointing right = its heading) and
+// fx_orb_hit_<gem> bursts where it hits or runs out (4 frames of 96x96).
+for (const [id, name] of Object.entries({ lightning: '電', poison: '毒', fire: '火', water: '水', ice: '冰' }))
+{
+    sheet('proj_orb_' + id, `projectiles/${name}法球_飛行.png`, 64, 64, 4, { key: false, art: true });
+    sheet('fx_orb_hit_' + id, `projectiles/${name}法球_命中.png`, 96, 96, 4, { key: false, art: true });
+}
 
 // --- Items -------------------------------------------------------------------
 // Branch art: 25 hand-drawn PNGs (see BRANCHES for the file of each shape). They are
@@ -202,10 +235,23 @@ export const ANIMS = {
     fx_wood_chips: { tex: 'fx_wood_chips', fps: 14, repeat: 0 },
     fx_death_smoke: { tex: 'fx_death_smoke', fps: 10, repeat: 0 }
 };
+for (const id of ['lightning', 'poison', 'fire', 'water', 'ice'])
+{
+    ANIMS['proj_orb_' + id] = { tex: 'proj_orb_' + id, fps: 12, repeat: -1 };
+    ANIMS['fx_orb_hit_' + id] = { tex: 'fx_orb_hit_' + id, fps: 14, repeat: 0 };
+}
 // Zhizhi: zhizhi_<action>_<down|up|side>, one sheet row each
 for (const [act, [, frames, fps, repeat]] of Object.entries(ZHIZHI_ACTIONS))
 {
     ZHIZHI_DIRS.forEach((dir, row) => {
         ANIMS[`zhizhi_${act}_${dir}`] = { tex: 'zhizhi_' + act, fps, repeat, start: row * frames, end: row * frames + frames - 1 };
+    });
+}
+// blade trails: zhizhi_trail_<slash|thrust>_<dir>, at the body action's speed
+for (const [act, [, frames]] of Object.entries(ZHIZHI_TRAILS))
+{
+    const fps = ZHIZHI_ACTIONS[act][2];
+    ZHIZHI_DIRS.forEach((dir, row) => {
+        ANIMS[`zhizhi_trail_${act}_${dir}`] = { tex: 'zhizhi_trail_' + act, fps, repeat: 0, start: row * frames, end: row * frames + frames - 1 };
     });
 }

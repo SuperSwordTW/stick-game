@@ -2,7 +2,7 @@ import { Scene, Math as PMath, Input, Textures } from 'phaser';
 import { Combat } from '../systems/Combat.js';
 import { Enemy } from '../systems/Enemy.js';
 import { Player } from '../systems/Player.js';
-import { Barricade, Pedestal, Camp } from '../systems/Structures.js';
+import { Barricade, Pedestal, Camp, placeTowerArt } from '../systems/Structures.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { MONSTERS, ART_SCALE } from '../data/monsters.js';
 import { BRANCHES, TREES, randomBranchId } from '../data/branches.js';
@@ -289,6 +289,13 @@ export class Game extends Scene
         this.camp.minHp = ch.script === 'chapter1' ? 1 : 0;
         if (ch.unlockGuns) s.flags.gunManual = true;
         if (ch.unlockTurrets || idx >= 2) s.flags.turrets = true;
+        if (ch.startGem && !GEM_IDS.some(id => s.gems[id] > 0))
+        {
+            const gem = GEM_IDS[Math.floor(Math.random() * GEM_IDS.length)];
+            s.gems[gem]++;
+            changed('gems');
+            this.time.delayedCall(1200, () => this.toast(`你帶著一顆${GEMS[gem].name}，把它鑲到近戰武器上吧！`, GEMS[gem].css, 22));
+        }
         this.quests = ch.quests.map(q => ({ ...q, done: false }));
         this.resetDay();
         this.night.setAlpha(0);
@@ -591,9 +598,10 @@ export class Game extends Scene
         return b;
     }
 
-    placePedestal (x, y, hp)
+    // animate: freshly built by the player (not restored from a save)
+    placePedestal (x, y, hp, animate = false)
     {
-        const p = new Pedestal(this, x, y, hp);
+        const p = new Pedestal(this, x, y, hp, animate);
         this.blockers.add(p.zone);
         this.pedestals.push(p);
         return p;
@@ -627,7 +635,8 @@ export class Game extends Scene
             return;
         }
         const type = S().structures.length ? 'cheval' : 'pedestal';
-        this.build = { type, vertical: false, ghost: this.add.image(0, 0, this.buildGhostKey(type)).setAlpha(0.6).setDepth(3900) };
+        this.build = { type, vertical: false, ghost: this.add.image(0, 0, this.buildGhostKey(type)).setDepth(3900) };
+        this.styleGhost();
         this.toast('建造模式：[1] 拒馬　[2] 塔台・R 旋轉・點擊放置・B / 右鍵 / Esc 離開');
     }
 
@@ -648,19 +657,30 @@ export class Game extends Scene
         }
         this.build.type = type;
         this.build.ghost.setTexture(this.buildGhostKey(type));
+        this.styleGhost();
+    }
+
+    // the cheval ghost is its own art, tinted; the tower has ready-made
+    // green / red preview images, drawn like the tower itself
+    styleGhost ()
+    {
+        const g = this.build.ghost;
+        if (this.build.type === 'pedestal') g.setAlpha(0.9).clearTint().setAngle(0);
+        else g.setOrigin(0.5).setScale(1).setAlpha(0.6);
     }
 
     // the ghost previews the next cheval-de-frise exactly as it was built
     buildGhostKey (type)
     {
-        return type === 'cheval' ? chevalTexture(this, S().structures[0]) : 'pedestal';
+        return type === 'cheval' ? chevalTexture(this, S().structures[0]) : 'pedestal_ghost_ok';
     }
 
     updateBuild (input)
     {
         const b = this.build;
         const x = Math.round(input.world.x / 8) * 8, y = Math.round(input.world.y / 8) * 8;
-        b.ghost.setPosition(x, y).setAngle(b.type === 'cheval' && b.vertical ? 90 : 0);
+        if (b.type === 'pedestal') placeTowerArt(b.ghost, x, y);
+        else b.ghost.setPosition(x, y).setAngle(b.vertical ? 90 : 0);
         let ok = Math.hypot(x - this.player.x, y - this.player.y) < 280;
         ok &&= x > 80 && y > 80 && x < WORLD_W - 80 && y < WORLD_H - 80;
         ok &&= !(Math.abs(x - CAMP_X) < 140 && Math.abs(y - (CAMP_Y - 30)) < 100);
@@ -670,7 +690,8 @@ export class Game extends Scene
         let reason = ok ? '' : '這裡不能放';
         if (b.type === 'cheval' && !S().structures.length) { ok = false; reason = '還沒有做好的拒馬'; }
         if (b.type === 'pedestal' && branchTotal() < PEDESTAL_COST) { ok = false; reason = `塔台需要 ${PEDESTAL_COST} 根樹枝`; }
-        b.ghost.setTint(ok ? 0x80ff80 : 0xff6060);
+        if (b.type === 'pedestal') b.ghost.setTexture(ok ? 'pedestal_ghost_ok' : 'pedestal_ghost_bad');
+        else b.ghost.setTint(ok ? 0x80ff80 : 0xff6060);
         this.prompt = b.type === 'cheval'
             ? `放置拒馬（剩 ${S().structures.length} 個）` + (reason ? '：' + reason : '')
             : `放置塔台（${PEDESTAL_COST} 根樹枝）` + (reason ? '：' + reason : '');
@@ -694,7 +715,7 @@ export class Game extends Scene
             else
             {
                 spendAnyBranches(PEDESTAL_COST);
-                this.placePedestal(x, y);
+                this.placePedestal(x, y, undefined, true);
                 this.player.act('build');
                 this.toast('塔台蓋好了！站在旁邊按 E 裝上手上的武器。');
             }

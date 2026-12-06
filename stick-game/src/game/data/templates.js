@@ -53,7 +53,12 @@ export const TEMPLATES = {
     sword: [
         [P('straight_1', 1.5, 0, H), P('stubby_1', -0.8, 0, V)],
         [P('straight_3', 1.5, 0, H), P('stubby_5', -0.6, 0, V)],
-        [P('straight_1', 1.5, 0, H), P('straight_4', -0.8, 0, V)]
+        [P('straight_1', 1.5, 0, H), P('straight_4', -0.8, 0, V)],
+        // "Y + I": a Y fork (stem = grip, prongs = guard) with the blade
+        // laid in the crotch between the two prongs, sticking out past them
+        [P('fork_1', -1.5, 0, 90), P('straight_1', 2.5, 0, H)],
+        [P('fork_1', -1.5, 0, 90), P('straight_3', 2.5, 0, H)],
+        [P('fork_4', -1.5, 0, 90), P('straight_1', 2.5, 0, H)]
     ],
     greatsword: [
         [P('straight_1', 2, -0.6, H), P('straight_3', 2, 0.6, H), P('stubby_1', -0.5, 0, V)],
@@ -79,7 +84,12 @@ export const TEMPLATES = {
     slingshot: [
         [P('fork_1', 0, 0, 90)],
         [P('fork_2', 0, 0, 90)],
-        [P('fork_4', 0, 0, 90)]
+        [P('fork_4', 0, 0, 90)],
+        // "U + I": a U-shaped arc with a handle stick below its bottom
+        // (outside the curve, unlike a bow whose string spans the opening)
+        [P('arc_4', 0, 0, -90), P('straight_1', -5.8, 0, H)],
+        [P('arc_3', 0, 0, 180), P('straight_3', -4.8, 0, H)],
+        [P('arc_4', 0, 0, -90), P('stubby_1', -4, 0, H)]
     ],
     pistol: [
         [P('corner_1', 0, 0, 0)],
@@ -120,7 +130,13 @@ export const TEMPLATES = {
     cheval: [
         [P('straight_1', 0, 0, H), P('straight_3', 0, 0, D), P('straight_3', 0, 0, B)],
         [P('straight_1', 0, 0, D), P('straight_1', 0, 0, B), P('stubby_1', 0, 0, H)],
-        [P('straight_3', 0, 0, H), P('straight_1', 0, 0, D), P('straight_1', 0, 0, B)]
+        [P('straight_3', 0, 0, H), P('straight_1', 0, 0, D), P('straight_1', 0, 0, B)],
+        // "xxx": a row of crossed short logs
+        [P('stubby_1', -5, 0, D), P('stubby_1', -5, 0, B), P('stubby_1', 0, 0, D), P('stubby_1', 0, 0, B), P('stubby_1', 5, 0, D), P('stubby_1', 5, 0, B)],
+        // "||||": a fence of four or more long sticks side by side, spaced
+        // wider than a shield's tightly packed planks
+        [P('straight_1', -3.3, 0, V), P('straight_1', -1.1, 0, V), P('straight_1', 1.1, 0, V), P('straight_1', 3.3, 0, V)],
+        [P('straight_1', -4.4, 0, V), P('straight_1', -2.2, 0, V), P('straight_1', 0, 0, V), P('straight_1', 2.2, 0, V), P('straight_1', 4.4, 0, V)]
     ]
 };
 

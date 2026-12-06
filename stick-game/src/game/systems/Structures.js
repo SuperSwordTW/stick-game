@@ -23,8 +23,9 @@ class Structure
         this.burnUntil = Math.max(this.burnUntil, this.scene.time.now + ms);
         if (!this.burnFx && !this.destroyed)
         {
-            this.burnFx = this.scene.add.sprite(this.x, this.y - 10, 'fx_burning').setDepth(this.y + 5);
-            this.burnFx.play('fx_burning');
+            // burnSpots: [dx, dy, scale] flames laid over the structure's art
+            this.burnFx = (this.burnSpots || [[0, -10, 1]]).map(([dx, dy, k], i) =>
+                this.scene.add.sprite(this.x + dx, this.y + dy, 'fx_burning').setScale(k).setDepth(this.y + 5 + i).play('fx_burning'));
         }
     }
 
@@ -35,7 +36,7 @@ class Structure
         {
             if (time > this.burnUntil)
             {
-                this.burnFx.destroy();
+                this.burnFx.forEach(f => f.destroy());
                 this.burnFx = null;
             }
             else if (!this.nextBurn || time > this.nextBurn)
@@ -70,7 +71,8 @@ class Structure
         if (this.destroyed) return;
         this.destroyed = true;
         this.hpBar.destroy();
-        this.burnFx?.destroy();
+        this.burnFx?.forEach(f => f.destroy());
+        this.burnFx = null;
         for (let i = 0; i < 3; i++) this.scene.combat.woodChips(this.x + (i - 1) * 20, this.y);
         this.onDestroy?.();
         this.scene.removeStructure(this);
@@ -112,23 +114,78 @@ export class Barricade extends Structure
     serialize () { return { x: this.x, y: this.y, vertical: this.vertical, item: { ...this.item, hp: Math.max(1, Math.round(this.hp)) } }; }
 }
 
+// Tower art (assets.js PEDESTAL_ART): 128x160, drawn at TOWER_SCALE with the
+// bottom edge at y + TOWER_BASE. The mounted weapon rests in the Y-shaped
+// cradle on the deck (art y ~50), which is also where turret attacks start.
+const TOWER_SCALE = 0.7;
+const TOWER_BASE = 30;
+export const TOWER_CRADLE = TOWER_BASE - (160 - 50) * TOWER_SCALE;   // ~ -47
+const TOWER_STAGES = ['intact', 'damaged', 'crumbling'];
+const CRADLE_SAG = { intact: 0, damaged: 0, crumbling: 8 };   // the collapsing deck sits lower
+
+// place the tower art (or its placement ghost) for a footprint at (x, y)
+export function placeTowerArt (image, x, y)
+{
+    return image.setOrigin(0.5, 1).setScale(TOWER_SCALE).setPosition(x, y + TOWER_BASE);
+}
+
 export class Pedestal extends Structure
 {
-    constructor (scene, x, y, hp = 160)
+    // animate: freshly built (plays the construction frames)
+    constructor (scene, x, y, hp = 160, animate = false)
     {
         super(scene, x, y, hp);
         this.kind = 'pedestal';
-        this.r = 26;
-        this.barOffset = 52;
+        this.r = 30;
+        this.barOffset = 66;
         this.weapon = null;
         this.nextAttack = 0;
         this.step = 0;
-        this.image = scene.add.image(x, y, 'pedestal').setDepth(y);
-        this.zone = scene.add.zone(x, y + 8, 44, 40);
+        this.top = y + TOWER_CRADLE + CRADLE_SAG[this.stageFor()];
+        // flames: one over the deck, two at the legs
+        this.burnSpots = [[0, -40, 1.1], [-22, 4, 0.9], [22, 8, 0.9]];
+        this.stage = this.stageFor();
+        this.image = placeTowerArt(scene.add.image(0, 0, 'pedestal_' + this.stage), x, y).setDepth(y);
+        if (animate) this.construct();
+        this.zone = scene.add.zone(x, y + 12, 64, 32);
         scene.physics.add.existing(this.zone, true);
         this.zone.owner = this;
-        this.weaponSprite = scene.add.image(x, y - 26, 'weapon_sword').setVisible(false).setScale(0.42).setDepth(y + 1);
+        this.weaponSprite = scene.add.image(x, this.top, 'weapon_sword').setVisible(false).setScale(0.42).setDepth(y + 1);
         this.aim = 0;
+    }
+
+    // scaffolding -> frame -> finished tower
+    construct ()
+    {
+        this.building = true;
+        this.image.setTexture('pedestal_build1');
+        const next = (key, delay, done) => this.scene.time.delayedCall(delay, () => {
+            if (this.destroyed) return;
+            this.image.setTexture(done ? 'pedestal_' + this.stage : key);
+            this.scene.combat.woodChips(this.x + (Math.random() - 0.5) * 40, this.y);
+            if (done) this.building = false;
+        });
+        next('pedestal_build2', 260);
+        next(null, 520, true);
+    }
+
+    // intact > 2/3 HP, damaged > 1/3 HP, about to collapse below that
+    stageFor ()
+    {
+        const f = this.maxHp ? this.hp / this.maxHp : 1;
+        return f > 2 / 3 ? 'intact' : f > 1 / 3 ? 'damaged' : 'crumbling';
+    }
+
+    updateArt ()
+    {
+        const stage = this.stageFor();
+        if (stage === this.stage) return;
+        const worse = TOWER_STAGES.indexOf(stage) > TOWER_STAGES.indexOf(this.stage);
+        this.stage = stage;
+        if (!this.building) this.image.setTexture('pedestal_' + stage);
+        this.top = this.y + TOWER_CRADLE + CRADLE_SAG[stage];
+        this.weaponSprite.setY(this.top);
+        if (worse) for (let i = 0; i < 2; i++) this.scene.combat.woodChips(this.x + (Math.random() - 0.5) * 50, this.y - Math.random() * 40);
     }
 
     mount (item)
@@ -155,7 +212,9 @@ export class Pedestal extends Structure
     update (time)
     {
         this.tick(time);
-        if (this.destroyed || !this.weapon) return;
+        if (this.destroyed) return;
+        this.updateArt();
+        if (!this.weapon) return;
         const def = WEAPONS[this.weapon.id];
         const range = this.range();
         let best = null, bd = Infinity;
@@ -166,14 +225,14 @@ export class Pedestal extends Structure
             if (d < range && d < bd) { bd = d; best = e; }
         }
         if (!best) return;
-        this.aim = Math.atan2(best.y - (this.y - 20), best.x - this.x);
+        this.aim = Math.atan2(best.y - this.top, best.x - this.x);
         this.weaponSprite.setRotation(this.aim).setFlipY(Math.cos(this.aim) < 0);
         if (time < this.nextAttack) return;
         let cd = def.cd;
         if (def.pattern === 'charge') cd *= 1.8;
         if (def.pattern === 'gatling') cd *= 1.3;
         this.nextAttack = time + cd * 1.15;
-        this.scene.combat.perform({ x: this.x, y: this.y - 20 }, this.weapon, this.aim, { turret: true, step: this.step++, charge: 1 });
+        this.scene.combat.perform({ x: this.x, y: this.top }, this.weapon, this.aim, { turret: true, step: this.step++, charge: 1 });
         this.scene.tweens.add({ targets: this.weaponSprite, scale: 0.5, duration: 70, yoyo: true });
     }
 
@@ -186,7 +245,9 @@ export class Pedestal extends Structure
     {
         // the mounted weapon is recovered
         if (this.weapon) this.scene.returnWeapon(this.weapon);
-        this.image.destroy();
+        // the wreck lies there for a while, then fades away
+        const wreck = this.image.setTexture('pedestal_wreck');
+        this.scene.tweens.add({ targets: wreck, alpha: 0, delay: 8000, duration: 1200, onComplete: () => wreck.destroy() });
         this.zone.destroy();
         this.weaponSprite.destroy();
     }
