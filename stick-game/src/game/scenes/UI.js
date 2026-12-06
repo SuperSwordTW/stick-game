@@ -2,11 +2,12 @@
 // toasts, plus the in-game overlays: pause (Esc), backpack (Tab), help (H).
 import { Scene } from 'phaser';
 import { S, bus, branchTotal, equip, load } from '../state.js';
+import { startInfinity } from '../infinity.js';
 import { WEAPONS } from '../data/weapons.js';
 import { GEMS, GEM_IDS } from '../data/gems.js';
-import { weaponTexture } from '../ui/buildArt.js';
-import { C, style, panel, bar, slot, iconButton, setMarkedText } from '../ui/widgets.js';
-import { openHelp, openPause, openBackpack } from '../ui/overlays.js';
+import { weaponTexture, shapeTexture } from '../ui/buildArt.js';
+import { C, style, panel, bar, slot, iconButton, keycap, setMarkedText } from '../ui/widgets.js';
+import { openHelp, openPause, openBackpack, openGunManual, openStory } from '../ui/overlays.js';
 
 const QX = 726, QW = 226;   // right-hand column (resources + quests)
 
@@ -27,12 +28,14 @@ export class UI extends Scene
         this.hpBar = bar(this, 8, 8, 'hp');
         this.campBar = bar(this, 8, 36, 'camp');
         iconButton(this, 236, 24, 'pause', () => this.openPause(), { scale: 0.75 });
-        iconButton(this, 276, 24, 'bag', () => this.openBackpack(), { scale: 0.75 });
+        this.bagBtn = iconButton(this, 276, 24, 'bag', () => this.openBackpack(), { scale: 0.75 });
         this.add.text(12, 66, 'Tab 背包　H 說明　Esc 暫停', style(11, C.dim, { strokeThickness: 3 }));
 
         // ------------------------------------------------ top-centre: boss
         this.bossName = this.add.text(W / 2, 56, '', style(15, C.red)).setOrigin(0.5, 0);
         this.bossBar = bar(this, W / 2 - 240, 76, 'boss');
+        // countdown to nightfall once the day's quests are done (same spot: no boss by day)
+        this.nightCount = this.add.text(W / 2, 54, '', style(22, '#ffb070', { strokeThickness: 5 })).setOrigin(0.5, 0).setVisible(false);
 
         // ------------------------------------------------ top-right: resources
         panel(this, QX, 8, QW, 62);
@@ -59,10 +62,17 @@ export class UI extends Scene
         this.questLines = [];                     // one text per quest, grown on demand
         this.questHint = this.add.text(QX + 12, 108, '', style(13, C.gold, { wordWrap: { width: QW - 24, useAdvancedWrap: true }, lineSpacing: 3 }));
         this.questHintSig = '';
+        this.questShape = this.add.image(0, 0, '__DEFAULT').setVisible(false);   // picture for shape hints
         this.questFlashUntil = 0;
 
         // ------------------------------------------------ bottom: prompt + hotbar
         this.prompt = this.add.text(W / 2, H - 100, '', style(16, '#fff3b0')).setOrigin(0.5);
+        // tutorial: the buttons the current step needs, as pulsing keycaps
+        this.keyHintGlow = this.add.graphics();   // drawn under the keycaps
+        this.keyHint = this.add.container(W / 2, H - 140).setVisible(false);
+        this.keyHintSig = '';
+        this.keyHintRects = [];
+        this.bagGlow = this.add.graphics().setDepth(-1);   // behind the backpack icon
         this.hotbar = this.add.container(0, 0);
         this.hotbarSig = '';
         this.toasts = [];
@@ -75,11 +85,14 @@ export class UI extends Scene
 
         const onToast = (m, c, s, ms) => this.toast(m, c, s, ms);
         const onState = () => this.overlay?.refresh?.();
+        const onManual = () => { this.pendingManual = true; };
         bus.on('toast', onToast);
         bus.on('state', onState);
+        bus.on('gunManual', onManual);
         this.events.once('shutdown', () => {
             bus.off('toast', onToast);
             bus.off('state', onState);
+            bus.off('gunManual', onManual);
         });
     }
 
@@ -130,6 +143,27 @@ export class UI extends Scene
         this.scene.resume('Game');
     }
 
+    // the gun recipes, once, when the manual drops (waits for a free moment)
+    openGunManual ()
+    {
+        this.show('manual', () => {
+            const o = openGunManual(this, { onClose: () => this.overlayClosed(o) });
+            return o;
+        });
+        if (this.overlay?.kind === 'manual') this.pendingManual = false;
+    }
+
+    // story dialog the Game scene asks for (g.pendingStory = { lines, onDone })
+    openStory ()
+    {
+        const story = this.gameScene.pendingStory;
+        this.gameScene.pendingStory = null;
+        this.show('story', () => {
+            const o = openStory(this, story.lines, { onClose: () => { this.overlayClosed(o); story.onDone?.(); } });
+            return o;
+        });
+    }
+
     openHelp ()
     {
         this.show('help', () => {
@@ -157,7 +191,8 @@ export class UI extends Scene
                 resume: () => this.overlayClosed(o),
                 restart: () => {
                     this.overlay = null;
-                    if (load()) this.scene.start('Game', { fromSave: true });
+                    if (this.scene.get('Game').infinite) startInfinity(this);
+                    else if (load()) this.scene.start('Game', { fromSave: true });
                     else this.scene.resume('Game');
                 },
                 menu: () => {
@@ -233,8 +268,63 @@ export class UI extends Scene
         }
     }
 
+    // keys: ['E'], ['LMB', 'R'], ['Tab'] ... (see QuestGuide)
+    updateKeyHint (keys = [])
+    {
+        const show = keys.length > 0 && !this.overlay && !this.busy;
+        const sig = keys.join('|');
+        if (sig !== this.keyHintSig)
+        {
+            this.keyHintSig = sig;
+            this.keyHint.removeAll(true);
+            this.keyHintRects = [];
+            const caps = keys.map(k => k === 'LMB' || k === 'RMB'
+                ? this.add.image(0, 0, k === 'LMB' ? 'ui_mouse_l' : 'ui_mouse_r').setScale(0.8)
+                : keycap(this, 0, 0, k));
+            const w = (o) => o.displayWidth || (o.list ? o.list[0].displayWidth : 40);
+            const gap = 14;
+            const total = caps.reduce((a, o) => a + w(o), 0) + gap * (caps.length - 1);
+            let x = -total / 2;
+            caps.forEach(o => {
+                const cw = w(o);
+                o.setPosition(x + cw / 2, 0);
+                this.keyHintRects.push({ x: x + cw / 2, w: cw, h: o.displayHeight || (o.list ? o.list[0].displayHeight : 40) });
+                x += cw + gap;
+            });
+            this.keyHint.add(caps);
+        }
+        const pulse = (Math.sin(this.time.now / 220) + 1) / 2;
+        const gl = this.keyHintGlow.clear();
+        this.keyHint.setVisible(show).setScale(1 + 0.08 * pulse);
+        if (show)
+        {
+            const s = this.keyHint.scale;
+            for (const r of this.keyHintRects)
+            {
+                const cx = this.keyHint.x + r.x * s, cy = this.keyHint.y;
+                const hw = r.w * s / 2 + 6, hh = r.h * s / 2 + 6;
+                gl.fillStyle(0xffe066, 0.18 + 0.22 * pulse);
+                gl.fillRoundedRect(cx - hw, cy - hh, hw * 2, hh * 2, 10);
+                gl.lineStyle(3, 0xffe066, 0.5 + 0.5 * pulse);
+                gl.strokeRoundedRect(cx - hw, cy - hh, hw * 2, hh * 2, 10);
+            }
+        }
+        // Tab also has an on-screen button: the backpack icon glows with it
+        const bg = this.bagGlow.clear();
+        if (show && keys.includes('Tab'))
+        {
+            const b = this.bagBtn, r = b.icon.displayWidth / 2 + 6;
+            bg.lineStyle(3, 0xffe066, 0.5 + 0.5 * pulse);
+            bg.strokeCircle(b.x, b.y, r + 2 * pulse);
+            bg.fillStyle(0xffe066, 0.12 + 0.18 * pulse);
+            bg.fillCircle(b.x, b.y, r + 2 * pulse);
+        }
+    }
+
     update ()
     {
+        if (this.gameScene?.pendingStory && !this.overlay && !this.busy) this.openStory();
+        if (this.pendingManual && !this.overlay && !this.busy) this.openGunManual();
         const g = this.gameScene;
         if (!g?.hud || !g.player) return;
         const h = g.hud();
@@ -242,11 +332,22 @@ export class UI extends Scene
         this.hpBar.set(h.hp, h.maxHp);
         this.campBar.set(h.campHp, h.campMax);
         this.prompt.setText(h.prompt).setY(s.weapons.some(w => w.uid === s.equipped) ? this.scale.height - 96 : this.scale.height - 72);
+        this.keyHint.setY(this.prompt.y - (h.prompt ? 46 : 30));
+        this.updateKeyHint(h.guideKeys);
 
         const bossOn = !!h.boss;
         this.bossName.setText(bossOn ? h.boss.name : '').setVisible(bossOn);
         this.bossBar.setVisible(bossOn);
         if (bossOn) this.bossBar.set(h.boss.hp, h.boss.max, '');
+        const nightOn = h.nightIn !== null && h.nightIn !== undefined && !bossOn;
+        this.nightCount.setVisible(nightOn);
+        if (nightOn)
+        {
+            const sec = Math.ceil(h.nightIn / 1000);
+            this.nightCount.setText(`夜晚將在 ${sec} 秒後來臨　[N] 立刻開始`);
+            // pulse harder over the last 3 seconds
+            this.nightCount.setScale(sec <= 3 ? 1 + 0.08 * Math.abs(Math.sin(this.time.now / 120)) : 1);
+        }
 
         this.resBranch.setText(String(branchTotal()));
         this.resPebble.setText(String(s.pebbles));
@@ -324,7 +425,16 @@ export class UI extends Scene
         const show = h.quests.length > 0 || !!hint;
         this.questHint.setY(h.quests.length ? listEnd + 6 : 108).setVisible(!!hint);
         setMarkedText(this.questHint, hint);
-        const bottom = hint ? this.questHint.y + this.questHint.height : listEnd;
+        let bottom = hint ? this.questHint.y + this.questHint.height : listEnd;
+        // shape hint (e.g. the cheval's "＊"): the blueprint, drawn under the text
+        const SHAPE = 64;
+        if (hint && h.guideShape)
+        {
+            this.questShape.setTexture(shapeTexture(this, h.guideShape)).setDisplaySize(SHAPE, SHAPE)
+                .setPosition(QX + QW / 2, bottom + 4 + SHAPE / 2).setVisible(true);
+            bottom += SHAPE + 6;
+        }
+        else this.questShape.setVisible(false);
         const ph = Math.max(48, bottom - 76 + 12);
         this.questPanel.setVisible(show).setSize(QW, ph);
         this.questHead.setVisible(show);

@@ -224,15 +224,21 @@ export class Pedestal extends Structure
             const d = Math.hypot(e.x - this.x, e.y - this.y) - e.radius;
             if (d < range && d < bd) { bd = d; best = e; }
         }
+        const combat = this.scene.combat;
+        const tint = combat.heatTint(this.weapon);   // a mounted gatling glows / flashes as it heats up
+        if (tint) this.weaponSprite.setTint(tint); else this.weaponSprite.clearTint();
         if (!best) return;
         this.aim = Math.atan2(best.y - this.top, best.x - this.x);
         this.weaponSprite.setRotation(this.aim).setFlipY(Math.cos(this.aim) < 0);
         if (time < this.nextAttack) return;
+        // an overheated gun waits until it has cooled down, on a turret too
+        if (combat.overheated(this.weapon)) return;
         let cd = def.cd;
         if (def.pattern === 'charge') cd *= 1.8;
         if (def.pattern === 'gatling') cd *= 1.3;
         this.nextAttack = time + cd * 1.15;
-        this.scene.combat.perform({ x: this.x, y: this.top }, this.weapon, this.aim, { turret: true, step: this.step++, charge: 1 });
+        combat.perform({ x: this.x, y: this.top }, this.weapon, this.aim, { turret: true, step: this.step++, charge: 1 });
+        combat.addHeat(this.weapon, this.x, this.top, true);
         this.scene.tweens.add({ targets: this.weaponSprite, scale: 0.5, duration: 70, yoyo: true });
     }
 

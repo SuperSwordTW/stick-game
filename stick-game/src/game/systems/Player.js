@@ -9,6 +9,7 @@ import { S, equipped, changed } from '../state.js';
 const SPEED = 175;
 const SPRINT = 1.6;   // speed multiplier while Shift is held
 const CHARGE_MS = 800;
+const POISON_PER_TICK = 1.5;   // boss poison damage every 0.5 s
 const ART_SCALE = 0.75;   // 96 px frames (character ~84 px tall) -> ~63 px on screen
 const TRAIL_DEPTH = 3000; // with the other attack VFX (Combat), under the night overlay
 
@@ -82,6 +83,14 @@ export class Player
             {
                 amount *= 0.2;
                 this.scene.combat.ring(this.x + Math.cos(this.aim) * 20, this.y + Math.sin(this.aim) * 20, 20, 0xffffff, 3, 150, false);
+                // a blocked melee hit shoves the attacker back (not shooters far away:
+                // blocking a dart doesn't push the butterfly across the map)
+                const dist = Math.hypot(src.x - this.x, src.y - this.y);
+                if (src.alive && src.knockback && dist <= (src.radius ?? 20) + (src.def?.range ?? 0) + 60)
+                {
+                    const k = WEAPONS[equipped()?.id]?.knock ?? 150;
+                    src.knockback(Math.cos(a) * k, Math.sin(a) * k);
+                }
             }
         }
         this.hp = Math.max(0, this.hp - amount);
@@ -89,6 +98,27 @@ export class Player
         this.scene.combat.damageNumber(this.x, this.y - 30, amount, 0xff6060);
         if (this.hp <= 0) this.scene.onPlayerDeath();
         changed('hp');
+    }
+
+    // boss poison (butterfly darts / dust, scorpion sting): a few HP every
+    // half second for ms; a fresh dose only extends the timer
+    poison (ms)
+    {
+        const now = this.scene.time.now;
+        if (!this.poisoned || now > this.poisoned.until) this.poisoned = { until: now + ms, next: now + 500 };
+        else this.poisoned.until = Math.max(this.poisoned.until, now + ms);
+    }
+
+    tickPoison (time)
+    {
+        const p = this.poisoned;
+        if (!p) return;
+        if (time > p.until || !this.alive) { this.poisoned = null; return; }
+        if (time >= p.next)
+        {
+            p.next = time + 500;
+            this.damage(POISON_PER_TICK);
+        }
     }
 
     heal (n)
@@ -211,7 +241,9 @@ export class Player
     {
         const s = this.sprite;
         this.syncWeapon();
+        this.tickPoison(time);
         if (this.hurtUntil > time) s.setTint(0xff5050).setTintMode(TintModes.FILL);
+        else if (this.poisoned) s.setTintMode(TintModes.MULTIPLY).setTint(0xb8ff8a);
         else s.setTintMode(TintModes.MULTIPLY).clearTint();
         // dead or in a story animation: no moving, no attacking, no weapon in hand
         const frozen = !this.alive || this.scripted;
@@ -234,6 +266,7 @@ export class Player
         const sprinting = !!input.sprint && !this.blocking && !this.charging && !!(vx || vy);
         if (sprinting) speed *= SPRINT;
         if (this.blocking || this.charging) speed *= 0.55;
+        if (this.slowUntil > time) speed *= this.slowMult ?? 0.5;   // standing in a fart cloud
         s.body.setVelocity(vx / len * speed, vy / len * speed);
         s.anims.timeScale = sprinting && !this.action ? SPRINT : 1;   // faster legs, normal attacks
         const moving = vx || vy;
@@ -293,11 +326,19 @@ export class Player
                 }
                 return;
             }
-            case 'gatling':
+            case 'gatling': {
+                const combat = this.scene.combat;
+                // overheated: no spinning, no shooting until it has cooled
+                if (combat.overheated(item)) { this.rev = 0; return; }
                 if (input.fire) this.rev = Math.min(def.revMs, this.rev + dt);
                 else this.rev = Math.max(0, this.rev - dt * 2);
-                if (input.fire && this.rev >= def.revMs && ready) doAttack();
+                if (input.fire && this.rev >= def.revMs && ready)
+                {
+                    doAttack();
+                    if (combat.addHeat(item, this.x, this.y)) this.rev = 0;
+                }
                 return;
+            }
             case 'shield':
                 this.blocking = input.alt;
                 if (input.fire && ready && !input.alt) doAttack();
@@ -345,6 +386,8 @@ export class Player
         w.setFlipY(Math.cos(a) < 0);
         w.setScale(this.weaponBaseScale() * scale);
         w.setDepth(this.sprite.depth + (Math.sin(a) > 0 ? 1 : -1));
+        const tint = this.scene.combat.heatTint(equipped());   // gatling glows as it heats up
+        if (tint) w.setTint(tint); else w.clearTint();
     }
 
     weaponBaseScale ()
@@ -354,14 +397,20 @@ export class Player
         return { greatsword: 0.62, spear: 0.6, trident: 0.6, staff: 0.6, meteor_hammer: 0.55, sniper_rifle: 0.55, shield: 0.38, pistol: 0.32 }[item.id] ?? 0.45;
     }
 
-    // While a bow / slingshot is drawn: the shot's straight path up to its
-    // range, stopping at the first monster it would hit (shots only hit one).
+    // While a bow / slingshot is drawn, and always with the sniper rifle: the
+    // shot's straight path up to its range, stopping at the first monster it
+    // would hit (shots only hit one).
     drawAimPath (def)
     {
         const g = this.aimPath;
         g.clear();
-        if (!this.charging || def?.pattern !== 'charge') return;
-        const v = Math.min(1, (this.scene.time.now - this.chargeStart) / CHARGE_MS);
+        // bow / slingshot: while drawn, brightening as it charges.
+        // sniper rifle (the only gun with a path): always, bright once reloaded.
+        const now = this.scene.time.now;
+        let v;
+        if (this.charging && def?.pattern === 'charge') v = Math.min(1, (now - this.chargeStart) / CHARGE_MS);
+        else if (equipped()?.id === 'sniper_rifle') v = PMath.Clamp(1 - (this.nextAttack - now) / def.cd, 0, 1);
+        else return;
         const cos = Math.cos(this.aim), sin = Math.sin(this.aim);
         const x0 = this.x + cos * 22, y0 = this.y + sin * 22;   // where Combat.fire launches it
         const range = def.range || 500;
@@ -408,10 +457,22 @@ export class Player
         let v = 0;
         if (this.charging) v = Math.min(1, (this.scene.time.now - this.chargeStart) / CHARGE_MS);
         else if (def?.pattern === 'gatling' && this.rev > 0) v = this.rev / def.revMs;
-        if (v <= 0) return;
-        g.setDepth(2990);
         const x = this.sprite.x - 20, y = this.sprite.y - 44;
-        g.fillStyle(0x000000, 0.7).fillRect(x - 1, y - 1, 42, 7);
-        g.fillStyle(v >= 1 ? 0xffe060 : 0xffffff, 1).fillRect(x, y, 40 * v, 5);
+        g.setDepth(2990);
+        if (v > 0)
+        {
+            g.fillStyle(0x000000, 0.7).fillRect(x - 1, y - 1, 42, 7);
+            g.fillStyle(v >= 1 ? 0xffe060 : 0xffffff, 1).fillRect(x, y, 40 * v, 5);
+        }
+        // gatling heat, under the spin-up bar: orange, flashing red when overheated
+        const item = equipped();
+        const h = def?.overheat && item ? this.scene.combat.heat.get(item.uid) : null;
+        if (h && h.v > 0)
+        {
+            const hy = y + 8;
+            const hot = h.lock > 0 ? (Math.floor(this.scene.time.now / 120) % 2 ? 0xff3020 : 0xffa080) : 0xff8a30;
+            g.fillStyle(0x000000, 0.7).fillRect(x - 1, hy - 1, 42, 6);
+            g.fillStyle(hot, 1).fillRect(x, hy, 40 * h.v, 4);
+        }
     }
 }

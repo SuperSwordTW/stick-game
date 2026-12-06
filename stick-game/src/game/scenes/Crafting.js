@@ -12,9 +12,9 @@ import { recognize } from '../ai/recognizer.js';
 import { S, addWeapon, equip, changed } from '../state.js';
 import { socketGem } from '../systems/Workshop.js';
 import { C, style, panel, button, iconButton, slot, nine, blocker, setMarkedText } from '../ui/widgets.js';
-import { orientBuild, weaponTexture, chevalTexture } from '../ui/buildArt.js';
+import { orientBuild, weaponTexture, chevalTexture, shapeTexture } from '../ui/buildArt.js';
 import { TEMPLATES } from '../data/templates.js';
-import { questGuide } from '../systems/QuestGuide.js';
+import { questGuide, SHAPE_HINTS } from '../systems/QuestGuide.js';
 
 // board: the 440x300 board art, its 12 px rim excluded; branch art is drawn 1:1
 const UNIT = 16;                       // px per board unit (= px per unit in the branch art)
@@ -55,6 +55,7 @@ export class Crafting extends Scene
         this.add.text(W / 2, 36, '工作臺', style(32, C.gold, { strokeThickness: 6 })).setOrigin(0.5);
         this.closeBtn = iconButton(this, 40, 38, 'back', () => this.close());
         this.guideBanner = this.add.text(W / 2, 65, '', style(14, '#ffe066', { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } })).setOrigin(0.5).setDepth(40);
+        this.guideShape = this.add.image(0, 65, '__DEFAULT').setDepth(40).setVisible(false);   // picture for shape hints
 
         // ---------------------------------------------------- materials
         panel(this, 18, 78, 200, 430, 'ui_mat_panel');
@@ -182,7 +183,16 @@ export class Crafting extends Scene
             }
         }
         const arrowAt = rects.length === 1 || (rects.length && b?.focus !== 'craft') ? rects[0] : null;
+        // shape hint (e.g. the cheval's "＊") until the board looks right
+        const shape = b?.focus === 'craft' && b.shape && !(this.current && (b.accept || [b.weapon]).includes(this.current.id)) ? b.shape : null;
+        if (shape) text += '\n' + SHAPE_HINTS[shape];
         setMarkedText(this.guideBanner, text || '');
+        if (shape)
+        {
+            this.guideShape.setTexture(shapeTexture(this, shape)).setDisplaySize(52, 52)
+                .setPosition(this.guideBanner.x + this.guideBanner.width / 2 + 36, this.guideBanner.y).setVisible(true);
+        }
+        else this.guideShape.setVisible(false);
 
         const pulse = (Math.sin(time / 150) + 1) / 2;
         const g = this.hlGfx;
@@ -548,7 +558,7 @@ export class Crafting extends Scene
         for (const p of this.pieces) s.branches[p.id]--;
         const def = WEAPONS[r.id];
         // the item keeps the player's own arrangement: it is its picture
-        const pieces = orientBuild(this.pieces, r.pose);
+        const pieces = orientBuild(this.pieces, r.pose, r.id);
         let crafted;
         if (def.kind === 'structure')
         {

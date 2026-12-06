@@ -1,9 +1,10 @@
 import { Scene, Math as PMath, Input, Textures } from 'phaser';
 import { Combat } from '../systems/Combat.js';
+import { BossFx } from '../systems/BossFx.js';
 import { Enemy } from '../systems/Enemy.js';
 import { Player } from '../systems/Player.js';
 import { Barricade, Pedestal, Camp, placeTowerArt } from '../systems/Structures.js';
-import { CHAPTERS } from '../data/chapters.js';
+import { CHAPTERS, WAVE_HP_STEP } from '../data/chapters.js';
 import { MONSTERS, ART_SCALE } from '../data/monsters.js';
 import { BRANCHES, TREES, randomBranchId } from '../data/branches.js';
 import { WEAPONS } from '../data/weapons.js';
@@ -11,13 +12,17 @@ import { GEMS, GEM_IDS } from '../data/gems.js';
 import { makeRng } from '../data/templates.js';
 import { chevalTexture } from '../ui/buildArt.js';
 import { questGuide } from '../systems/QuestGuide.js';
-import { S, bus, changed, equip, equipped, removeWeapon, save, spendAnyBranches, branchTotal } from '../state.js';
-import { repairSelf, repairCamp, CAMP_REPAIR_COST } from '../systems/Workshop.js';
+import { S, bus, changed, equip, equipped, removeWeapon, save, saveInfinityStart, spendAnyBranches, branchTotal } from '../state.js';
+import { repairSelf, repairCamp, CAMP_REPAIR_COST, PEDESTAL_COST } from '../systems/Workshop.js';
 import { FONT } from '../ui/widgets.js';
+import { diff, waveCount } from '../difficulty.js';
+import { INFINITY, PREP_TIME, WAVE_BREAK, REFILL_EVERY, makeWave, waveBoost, bestWave, recordWaves } from '../infinity.js';
 
 const WORLD_W = 2400, WORLD_H = 1800;
 const CAMP_X = 1200, CAMP_Y = 860;
-const PEDESTAL_COST = 6;
+// shown once chapter 1 starts, before Zhizhi drops off the windowsill
+const INTRO_STORY = ['在老木匠消失的那晚，小木偶從窗台掉了出來。'];
+const NIGHT_COUNTDOWN = 10000;   // ms from finishing the day's quests to nightfall (chapter 2 on)
 const TREE_BRANCHES_PER_DAY = 6;
 const EGG_SCALE = MONSTERS.ant.scale * ART_SCALE.ant;   // ant eggs / hatching match the ant soldier
 
@@ -48,11 +53,16 @@ export class Game extends Scene
         this.waveToken = 0;
         this.pendingSpawns = 0;
         this.phase = 'day';
+        this.nightLeft = null;     // ms until the night starts by itself (countdown after the quests)
         this.quests = [];
         this.prompt = '';
         this.build = null;
         this.lost = false;
+        this.infinite = !!data?.infinite;   // infinity mode: endless waves, see infinity.js
+        this.waveIdx = -1;
+        this.waveBreak = false;
         this.combat = new Combat(this);
+        this.bossFx = new BossFx(this);
 
         this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
         this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
@@ -274,18 +284,19 @@ export class Game extends Scene
     }
 
     // ============================================================= chapters
-    get chapter () { return CHAPTERS[S().chapter]; }
+    get chapter () { return this.infinite ? INFINITY : CHAPTERS[S().chapter]; }
 
     get state () { return S(); }
 
     startChapter (idx, opts = {})
     {
-        const ch = CHAPTERS[idx];
+        const ch = this.infinite ? INFINITY : CHAPTERS[idx];
         const s = S();
         s.chapter = idx;
         this.phase = 'day';
-        this.camp.maxHp = ch.campHp;
-        this.camp.hp = ch.campHp;
+        this.nightLeft = null;
+        this.camp.maxHp = Math.round(ch.campHp * diff().campHp);
+        this.camp.hp = this.camp.maxHp;
         this.camp.minHp = ch.script === 'chapter1' ? 1 : 0;
         if (ch.unlockGuns) s.flags.gunManual = true;
         if (ch.unlockTurrets || idx >= 2) s.flags.turrets = true;
@@ -308,7 +319,9 @@ export class Game extends Scene
             s.flags = { ...s.flags, repaired: false, firstFightWon: false };
             this.player.sprite.setPosition(CAMP_X - 70, CAMP_Y + 75);
             this.player.hp = 25;
-            this.fallFromWindow();
+            // the opening line, then he drops off the windowsill
+            this.perchOnWindow();
+            this.pendingStory = { lines: INTRO_STORY, onDone: () => this.fallFromWindow() };
             // no branches lying around: the quest guide teaches shaking trees for them
         }
         else
@@ -317,6 +330,14 @@ export class Game extends Scene
             this.player.sprite.setPosition(CAMP_X - 70, CAMP_Y + 120);
         }
         changed();
+        if (this.infinite)
+        {
+            // no quests: get ready, then the endless night begins (never saved)
+            this.startNightCountdown(PREP_TIME);
+            const best = this.bestAtStart = bestWave();
+            this.time.delayedCall(800, () => this.toast(`無限模式：撐過越多波越好！${best ? `最佳紀錄：第 ${best} 波。` : ''}${PREP_TIME / 1000} 秒準備時間（按 N 立刻開始）。`, '#f3c35f', 22, 6000));
+            return;
+        }
         save({ world: this.serializeWorld() });
     }
 
@@ -352,7 +373,7 @@ export class Game extends Scene
                 q.done = true;
                 this.toast('任務完成：' + q.text.replace(/[{}]/g, ''), '#9de07a');
                 this.onQuestComplete(q.id);
-                if (!seq && this.allQuestsDone()) this.toast('今天的任務都完成了！準備好就到營火旁按 N 迎接夜晚。', '#f3c35f');
+                if (!seq && this.allQuestsDone()) this.startNightCountdown();
                 return;
             }
             if (seq) return;  // chapter 1 quests unlock one at a time
@@ -368,14 +389,20 @@ export class Game extends Scene
 
     // Chapter 1 opening: Zhizhi drops off the windowsill, falls apart on
     // impact (CRACK) and pulls himself back together
+    // sits on the windowsill, 70 px above where he lands, until the intro is read
+    perchOnWindow ()
+    {
+        const p = this.player;
+        p.sprite.y -= 70;
+        p.freeze();   // no control until he has pulled himself together
+        p.sprite.play('zhizhi_idle_down');
+    }
+
     fallFromWindow ()
     {
         const p = this.player;
         const s = p.sprite;
-        const y = s.y;
-        s.y = y - 70;
-        p.freeze();   // no control until he has pulled himself together
-        s.play('zhizhi_idle_down');
+        const y = s.y + 70;
         this.tweens.add({ targets: s, y, duration: 500, ease: 'Bounce.out', onComplete: () => {
             p.fallApart(900);
             this.combat.woodChips(s.x, s.y + 10);
@@ -392,9 +419,22 @@ export class Game extends Scene
     }
 
     // ================================================================ night
+    // all of the day's quests done: the night comes by itself in 10 s. Counted
+    // down in update(), so it waits while the bench or a menu pauses the world
+    // (scene.time.now keeps running through a pause).
+    startNightCountdown (ms = NIGHT_COUNTDOWN)
+    {
+        if (this.phase !== 'day' || this.nightLeft !== null) return;
+        this.nightLeft = ms;
+        if (this.infinite) return;
+        this.toast(`今天的任務都完成了！${NIGHT_COUNTDOWN / 1000} 秒後夜晚來臨（按 N 立刻開始）。`, '#f3c35f');
+    }
+
     tryStartNight ()
     {
         if (this.phase !== 'day' || this.chapter.script === 'chapter1') return;
+        // counting down already: N skips the wait, wherever Zhizhi is
+        if (this.nightLeft !== null) { this.startNight(); return; }
         if (Math.hypot(this.player.x - this.campfire.x, this.player.y - this.campfire.y) > 200)
         {
             this.toast('到營火旁才能開始夜晚。');
@@ -410,6 +450,7 @@ export class Game extends Scene
 
     startNight ()
     {
+        this.nightLeft = null;
         this.phase = 'night';
         this.tweens.add({ targets: this.night, alpha: 0.5, duration: 2500 });
         this.waveIdx = -1;
@@ -423,16 +464,22 @@ export class Game extends Scene
         const waves = this.chapter.waves;
         this.waveIdx++;
         this.waveBreak = false;
-        const wave = waves[this.waveIdx];
-        this.pendingSpawns = wave.reduce((a, g) => a + g.count, 0);
-        this.toast(`第 ${this.waveIdx + 1} / ${waves.length} 波`, '#ff9a7a', 28);
+        const wave = this.infinite ? makeWave(this.waveIdx + 1) : waves[this.waveIdx];
+        this.pendingSpawns = wave.reduce((a, g) => a + waveCount(g.type, g.count), 0);
+        // infinity mode scales every monster in spawnEnemy instead
+        const waveHp = this.infinite ? 1 : 1 + WAVE_HP_STEP * this.waveIdx;
+        this.toast(this.infinite ? `第 ${this.waveIdx + 1} 波` : `第 ${this.waveIdx + 1} / ${waves.length} 波`, '#ff9a7a', 28);
         for (const g of wave)
         {
-            for (let i = 0; i < g.count; i++)
+            // hard mode adds monsters to a group: squeeze them into the same time span
+            const n = waveCount(g.type, g.count);
+            const every = g.every * g.count / n;
+            for (let i = 0; i < n; i++)
             {
-                this.time.delayedCall((g.delay || 0) + i * g.every, () => {
+                this.time.delayedCall((g.delay || 0) + i * every, () => {
                     if (token !== this.waveToken || this.phase !== 'night') return;
-                    this.spawnEnemy(g.type);
+                    // basic mobs get a little tougher each wave; bosses only use the chapter scale
+                    this.spawnEnemy(g.type, undefined, undefined, MONSTERS[g.type].boss ? 1 : waveHp);
                     this.pendingSpawns--;
                     if (MONSTERS[g.type].boss) this.toast(MONSTERS[g.type].name + '出現了！', '#ff6a50', 26);
                 });
@@ -444,6 +491,7 @@ export class Game extends Scene
     {
         if (this.phase !== 'night' || this.waveBreak) return;
         if (this.pendingSpawns > 0 || this.eggs.length || this.enemies.some(e => e.alive)) return;
+        if (this.infinite) return this.infiniteBreak();
         const waves = this.chapter.waves;
         if (this.waveIdx < waves.length - 1)
         {
@@ -455,6 +503,25 @@ export class Game extends Scene
         else this.dawn();
     }
 
+    // Infinity mode: a wave was cleared. Record it, regrow the forest now and
+    // then, and send the next (harder) wave after a short break.
+    infiniteBreak ()
+    {
+        const cleared = this.waveIdx + 1;
+        this.waveBreak = true;
+        const best = recordWaves(cleared);
+        let msg = `第 ${cleared} 波擊退！${best ? '新紀錄！' : ''}${WAVE_BREAK / 1000} 秒後下一波…`;
+        if (cleared % REFILL_EVERY === 0)
+        {
+            this.resetDay();
+            msg += '樹林重新長出了樹枝和石頭。';
+        }
+        this.toast(msg, '#9de07a');
+        changed();
+        const token = this.waveToken;
+        this.time.delayedCall(WAVE_BREAK, () => token === this.waveToken && this.nextWave());
+    }
+
     dawn ()
     {
         if (this.phase !== 'night') return;
@@ -464,16 +531,19 @@ export class Game extends Scene
         for (const e of this.enemies) e.retreat();
         for (const egg of this.eggs) egg.destroy();
         this.eggs = [];
+        this.bossFx.clear();
         this.tweens.add({ targets: this.night, alpha: 0, duration: 2500 });
         this.toast('太陽升起來了…', '#f3c35f', 28);
         this.time.delayedCall(3000, () => {
             const next = S().chapter + 1;
             const last = next >= CHAPTERS.length;
+            // the last chapter cleared: unlock infinity mode with everything won so far
+            if (last) saveInfinityStart({ world: this.serializeWorld() });
             // the next chapter starts from here: save it (this also unlocks it)
             if (!last)
             {
                 S().chapter = next;
-                save({ world: this.serializeWorld() });
+                save({ world: this.serializeWorld() }, { progress: true });
             }
             this.scene.stop('UI');
             this.scene.start('Result', { kind: last ? 'end' : 'win' });
@@ -486,11 +556,15 @@ export class Game extends Scene
         if (x === undefined)
         {
             const a = Math.random() * Math.PI * 2;
-            const r = 760 + Math.random() * 120;
+            // most monsters come from the forest edge; some bosses (the cocoon) land closer
+            const [r0, r1] = MONSTERS[type].spawnR || [760, 880];
+            const r = r0 + Math.random() * (r1 - r0);
             x = PMath.Clamp(CAMP_X + Math.cos(a) * r * 1.3, 60, WORLD_W - 60);
             y = PMath.Clamp(CAMP_Y + Math.sin(a) * r, 60, WORLD_H - 60);
         }
-        const e = new Enemy(this, type, x, y, this.chapter.hpScale * hpMult);
+        // infinity mode: every monster gets stronger with each wave
+        const boost = this.infinite ? waveBoost(Math.max(1, this.waveIdx + 1)) : null;
+        const e = new Enemy(this, type, x, y, this.chapter.hpScale * hpMult * (boost?.hp ?? 1), boost);
         this.enemies.push(e);
         this.enemyGroup.add(e.sprite);
         return e;
@@ -536,6 +610,8 @@ export class Game extends Scene
                 S().flags.gunManual = true;
                 this.toast('頭目掉落了一本「槍械製造書」！', '#d0b0ff', 24);
                 this.rewardIcon(e.x, e.y, 'item_gun_manual_drop');
+                // after the reward floats up, show what the book teaches
+                this.time.delayedCall(1600, () => bus.emit('gunManual'));
             }
             if (Math.random() < def.gemChance)
             {
@@ -761,7 +837,7 @@ export class Game extends Scene
                     : `修補房子需要 ${CAMP_REPAIR_COST} 根樹枝${hp}`;
             }
             case 'tree': return `[E] 搖${TREES[it.obj.type].name}（還有 ${it.obj.left} 根）`;
-            case 'campfire': return this.allQuestsDone() ? '[N] 開始夜晚' : '完成今天的任務後，在這裡按 N 開始夜晚';
+            case 'campfire': return this.nightLeft !== null ? '[N] 立刻開始夜晚' : this.allQuestsDone() ? '[N] 開始夜晚' : '完成今天的任務後，夜晚就會來臨';
             case 'pedestal': {
                 const p = it.obj;
                 if (p.weapon) return `[E] 從塔台取回${WEAPONS[p.weapon.id].name}`;
@@ -920,7 +996,13 @@ export class Game extends Scene
         {
             this.lost = true;
             this.scene.stop('UI');
-            this.scene.start('Result', { kind: 'fail_camp' });
+            if (this.infinite)
+            {
+                // the wave in progress doesn't count: only the ones fully cleared
+                const waves = Math.max(0, this.waveBreak ? this.waveIdx + 1 : this.waveIdx);
+                this.scene.start('Result', { kind: 'infinity', waves, best: bestWave(), newRecord: waves > this.bestAtStart });
+            }
+            else this.scene.start('Result', { kind: 'fail_camp' });
         }
     }
 
@@ -1013,7 +1095,12 @@ export class Game extends Scene
         const ch = this.chapter;
         const seq = ch.script === 'chapter1';
         let shown = this.quests;
-        if (seq)
+        if (this.infinite)
+        {
+            const now = this.phase !== 'night' ? '準備中' : this.waveBreak ? `第 ${this.waveIdx + 1} 波已擊退，休息中` : `第 ${this.waveIdx + 1} 波`;
+            shown = [{ text: `無限模式：${now}（最佳：第 ${bestWave()} 波）`, done: false }];
+        }
+        else if (seq)
         {
             const idx = this.quests.findIndex(q => !q.done);
             shown = this.quests.slice(0, idx < 0 ? this.quests.length : idx + 1);
@@ -1023,8 +1110,11 @@ export class Game extends Scene
             campHp: this.camp.hp, campMax: this.camp.maxHp,
             quests: shown.map(q => ({ text: q.text, done: q.done, active: !!this.guide && q.id === this.guide.questId })),
             guide: this.guide && !this.guide.pending ? this.guide.step : '',
+            guideShape: this.guide && !this.guide.pending ? this.guide.shape : null,
+            guideKeys: this.guide && !this.guide.pending ? this.guide.keys : [],
             prompt: this.prompt,
             boss: boss ? { name: boss.def.name, hp: boss.hp, max: boss.maxHp } : null,
+            nightIn: this.phase === 'day' && this.nightLeft !== null ? Math.max(0, this.nightLeft) : null,
             build: !!this.build
         };
     }
@@ -1071,8 +1161,10 @@ export class Game extends Scene
         for (const b of this.barricades) b.tick(time);
         for (const p of this.pedestals) p.update(time);
         this.combat.update(dt);
+        this.bossFx.update(time, dt);
 
         if (this.phase === 'day') this.updateQuests();
+        if (this.phase === 'day' && this.nightLeft !== null && (this.nightLeft -= dt) <= 0) this.startNight();
         this.checkWaves();
 
         this.guide = questGuide(this);

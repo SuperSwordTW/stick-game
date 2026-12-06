@@ -41,9 +41,43 @@ export const MONSTERS = {
         name: '煉獄蜥蜴（頭目）', anim: 'lizard', hp: 1900, speed: 34, dmg: 9, cd: 2200, range: 190, radius: 44,
         structMult: 2, prefers: 'camp', aggro: 260, scale: 2.3, boss: 'boss', gemChance: 0.6, tint: 0xff9a7a,
         breath: { charge: 900, duration: 1200, ticks: 6, burn: true }
+    },
+
+    // ---- chapter bosses (art in public/assets/monsters/boss) ----------------
+    // Chapter 2: chews through barricades and towers; every so often it stops
+    // and farts, leaving a white cloud behind it that slows and hurts Zhizhi.
+    caterpillar: {
+        name: '毛毛蟲（頭目）', anim: 'caterpillar', hp: 700, speed: 40, dmg: 12, cd: 1100, range: 40, radius: 34,
+        structMult: 3, prefers: 'structure', aggro: 160, scale: 1, boss: 'boss', gemChance: 0.6,
+        fart: { every: 7000, near: 260, cloudR: 80, lasts: 5500, dps: 6, slow: 0.5 }
+    },
+    // Chapter 3, phase 1: a cocoon that lands near the camp and never moves.
+    // It cracks as it is hit (one art frame per stage). Break it before `hatch`
+    // ms and the butterfly comes out weakened; otherwise it hatches at full HP.
+    cocoon: {
+        name: '巨繭（頭目）', anim: 'cocoon', hp: 520, speed: 0, dmg: 0, cd: 99999, range: 0, radius: 36,
+        structMult: 1, prefers: 'camp', aggro: 0, scale: 1, boss: 'boss', gemChance: 0,
+        cocoon: { hatch: 25000, into: 'butterfly', weakened: 0.6 }, spawnR: [380, 460], upright: true
+    },
+    // Chapter 3, phase 2: flies over walls, keeps its distance and alternates a
+    // spread of poison darts with poison dust patches dropped around Zhizhi.
+    butterfly: {
+        name: '蝴蝶（頭目）', anim: 'butterfly', hp: 1300, speed: 70, dmg: 9, cd: 2300, range: 210, radius: 40,
+        structMult: 1.5, prefers: 'player', aggro: 520, flying: true, scale: 1, boss: 'boss', gemChance: 1, dropsManual: true,
+        darts: { count: 3, spread: 0.32, speed: 300, poison: 3000 },
+        dust: { count: 3, r: 52, lasts: 3800, dps: 8, poison: 2500 }
+    },
+    // Chapter 4: pincer strikes up close; every `sting.every` ms, with its target
+    // in reach, it raises its tail, marks a spot in front of it and stings it
+    // there (the 4th art frame): heavy and poisonous, but it can be dodged.
+    scorpion: {
+        name: '蠍子（頭目）', anim: 'scorpion', hp: 2000, speed: 40, dmg: 14, cd: 1300, range: 46, radius: 44,
+        structMult: 2.5, prefers: 'camp', aggro: 260, scale: 1, boss: 'boss', gemChance: 0.8,
+        sting: { every: 5200, reach: 95, near: 150, r: 50, dmg: 30, poison: 4000 }
     }
 };
 
 // Frame size -> on-screen size for each animation set, chosen so the new art
 // is about as big as the old sprites (a termite is ~45 px across).
-export const ART_SCALE = { termite: 0.75, ant: 0.75, woodpecker: 0.8, beaver: 0.62, lizard: 0.55, queen: 0.95 };
+export const ART_SCALE = { termite: 0.75, ant: 0.75, woodpecker: 0.8, beaver: 0.62, lizard: 0.55, queen: 0.95,
+    caterpillar: 0.8, cocoon: 0.75, butterfly: 0.8, scorpion: 0.85 };

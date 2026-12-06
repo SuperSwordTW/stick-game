@@ -2,10 +2,10 @@
 // menu + in game), the pause menu and the backpack (in game, UI scene).
 // Each returns { container, close() } and calls opts.onClose when closed.
 import { BRANCHES, BRANCH_IDS, FAMILIES } from '../data/branches.js';
-import { WEAPONS } from '../data/weapons.js';
+import { WEAPONS, GUN_IDS } from '../data/weapons.js';
 import { GEMS, GEM_IDS } from '../data/gems.js';
 import { S, equip } from '../state.js';
-import { weaponTexture, chevalTexture } from './buildArt.js';
+import { weaponTexture, chevalTexture, shapeTexture } from './buildArt.js';
 import { REPAIR_COST, CAMP_REPAIR_COST, ARROW_COST, repairSelf, repairCamp, makeArrows, socketGem, canTakeGem } from '../systems/Workshop.js';
 import { C, style, panel, button, iconButton, tab, slot, keycap, blocker } from './widgets.js';
 
@@ -128,6 +128,43 @@ export function openPause (scene, actions)
     c.add(button(scene, W / 2, 224, 196, 58, '繼續', run(actions.resume), { size: 22, primary: true }));
     c.add(button(scene, W / 2, 298, 196, 58, '重新開始本章', run(actions.restart), { size: 22 }));
     c.add(button(scene, W / 2, 372, 196, 58, '回主選單', run(actions.menu), { size: 22 }));
+    return { container: c, close };
+}
+
+// -------------------------------------------------------------- gun manual
+// Shown once when the boss drops the gun manual: one general shape per gun
+// (its first blueprint), so the player knows what to build at the bench.
+// Closes on its button / ✕, or by itself after a while.
+const MANUAL_MS = 15000;
+export function openGunManual (scene, opts = {})
+{
+    const { c, body, close } = frame(scene, '槍械製造書', opts);
+    c.add(scene.add.image(W / 2 - 150, 52, 'item_gun_manual').setDisplaySize(44, 44));
+    body.add(scene.add.text(W / 2, 96, '書裡畫著槍的做法：照這些形狀拼樹枝，工作臺就能認出槍！', style(16, C.text)).setOrigin(0.5));
+
+    // 3 x 2 cards: shape, name, how it fires
+    const COLS = 3, CW = 260, RH = 150, X0 = W / 2 - CW, Y0 = 186, CARD = 100;
+    GUN_IDS.forEach((id, i) => {
+        const x = X0 + (i % COLS) * CW, y = Y0 + Math.floor(i / COLS) * RH;
+        const card = slot(scene, x, y, CARD);
+        card.setItem(shapeTexture(scene, id), null, 0.95);
+        body.add(card);
+        body.add(scene.add.text(x, y + CARD / 2 + 10, WEAPONS[id].name, style(17, C.gold)).setOrigin(0.5));
+        body.add(scene.add.text(x, y + CARD / 2 + 30, WEAPONS[id].action, style(12, C.dim)).setOrigin(0.5));
+    });
+
+    const left = scene.add.text(W / 2, 498, '', style(12, C.dim)).setOrigin(0.5);
+    body.add(button(scene, W / 2, 468, 180, 46, '知道了', close, { size: 20, primary: true }));
+    body.add(left);
+    const t0 = scene.time.now;
+    const timer = scene.time.addEvent({
+        delay: 250, loop: true,
+        callback: () => {
+            const s = Math.ceil((MANUAL_MS - (scene.time.now - t0)) / 1000);
+            if (s <= 0) close(); else left.setText(`${s} 秒後自動關閉`);
+        }
+    });
+    c.once('destroy', () => timer.remove());
     return { container: c, close };
 }
 
@@ -292,4 +329,34 @@ export function openBackpack (scene, opts)
     const select = tabs(scene, c, ['材料', '武器', '寶石'], [146, 298, 450], 112, (i) => { tabIdx = i; page = 0; sel = 0; refresh(); });
     select(opts.tab ?? 0);
     return { container: c, close, refresh };
+}
+
+// -------------------------------------------------------------------- story
+// Story lines in the dialog box at the bottom of the screen, one at a time.
+// Click, Space, Enter or E shows the next line; after the last, it closes.
+export function openStory (scene, lines, opts = {})
+{
+    const c = scene.add.container(0, 0).setDepth(DEPTH);
+    let closed = false, i = 0;
+    const keys = ['SPACE', 'ENTER', 'E'].map(k => `keydown-${k}`);
+    const close = () => {
+        if (closed) return;
+        closed = true;
+        keys.forEach(k => scene.input.keyboard.off(k, next));
+        c.destroy();
+        opts.onClose?.();
+    };
+    const bg = blocker(scene, 0.35);
+    const text = scene.add.text(W / 2, H - 112, '', style(24, C.cream, { align: 'center', wordWrap: { width: 560, useAdvancedWrap: true } })).setOrigin(0.5);
+    const hint = scene.add.text(W / 2 + 290, H - 52, '點擊繼續 ▸', style(14, C.dim)).setOrigin(1, 0.5);
+    c.add([bg, panel(scene, W / 2 - 320, H - 190, 640, 160, 'ui_panel_dialog'), text, hint]);
+    function next ()
+    {
+        if (i >= lines.length) return close();
+        text.setText(lines[i++]);
+    }
+    bg.on('pointerdown', next);
+    keys.forEach(k => scene.input.keyboard.on(k, next));
+    next();
+    return { container: c, close };
 }

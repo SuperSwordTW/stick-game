@@ -162,6 +162,21 @@ M('lizard_death',     'lizard/噴火蜥蜴_死亡.png',     128, 5);
 M('queen_idle',       'queen_ant/蟻后_待機移動.png',  128, 4);
 M('queen_lay',        'queen_ant/蟻后_產卵.png',      128, 6);
 M('queen_death',      'queen_ant/蟻后_死亡.png',      128, 6);
+// chapter bosses (public/assets/monsters/boss/, 192x192 frames; boss/預覽/ only
+// holds mock-ups and is not loaded)
+M('caterpillar_crawl', 'boss/毛毛蟲/毛毛蟲_蠕動.png',  192, 4);
+M('caterpillar_bite',  'boss/毛毛蟲/毛毛蟲_啃咬.png',  192, 4);
+M('caterpillar_fart',  'boss/毛毛蟲/毛毛蟲_放屁.png',  192, 4);
+M('caterpillar_death', 'boss/毛毛蟲/毛毛蟲_死亡.png',  192, 5);
+M('cocoon_damage',     'boss/繭/繭_受損階段.png',      192, 3);   // one frame per damage stage
+M('cocoon_break',      'boss/繭/繭_破繭.png',          192, 4);
+M('butterfly_fly',     'boss/蝴蝶/蝴蝶_飛行.png',      192, 4);
+M('butterfly_cast',    'boss/蝴蝶/蝴蝶_灑粉毒箭.png',  192, 4);
+M('butterfly_death',   'boss/蝴蝶/蝴蝶_死亡.png',      192, 5);
+M('scorpion_crawl',    'boss/蠍子/蠍子_爬行.png',      192, 4);
+M('scorpion_pinch',    'boss/蠍子/蠍子_夾擊.png',      192, 4);
+M('scorpion_sting',    'boss/蠍子/蠍子_尾刺.png',      192, 5);
+M('scorpion_death',    'boss/蠍子/蠍子_死亡.png',      192, 5);
 
 // --- Effects (public/assets/monsters/effects) ----------------------------------
 M('fx_fire_breath', 'effects/噴火火焰.png', 128, 4);   // narrow end at the top = the mouth
@@ -169,6 +184,10 @@ M('fx_burning',     'effects/建築燃燒.png', 64, 4);
 M('fx_wood_chips',  'effects/木屑飛散.png', 64, 4);
 M('fx_death_smoke', 'effects/死亡煙霧.png', 64, 4);
 img('ant_egg', 'monsters/effects/蟻卵.png', 64, 64, { art: true });
+// boss effects (public/assets/monsters/boss/特效)
+img('fx_fart_cloud', 'monsters/boss/特效/白色屁霧.png', 192, 192, { art: true });
+M('fx_poison_dust', 'boss/特效/毒粉.png', 64, 4);                                  // grows frame by frame
+img('proj_poison_dart', 'monsters/boss/特效/毒箭.png', 64, 64, { art: true });    // tip points down
 
 // --- Projectiles -------------------------------------------------------------
 img('proj_arrow', 'projectiles/arrow.jpg', 32, 8, { label: '', color: '#d8b070' });
@@ -229,6 +248,19 @@ export const ANIMS = {
     queen_attack: { tex: 'queen_lay', fps: 6, repeat: 0 },
     queen_death: { tex: 'queen_death', fps: 6, repeat: 0 },
     ant_hatch: { tex: 'ant_hatch', fps: 6, repeat: 0 },
+    caterpillar_move: { tex: 'caterpillar_crawl', fps: 7, repeat: -1 },
+    caterpillar_attack: { tex: 'caterpillar_bite', fps: 10, repeat: 0 },
+    caterpillar_fart: { tex: 'caterpillar_fart', fps: 6, repeat: 0 },
+    caterpillar_death: { tex: 'caterpillar_death', fps: 6, repeat: 0 },
+    cocoon_break: { tex: 'cocoon_break', fps: 5, repeat: 0 },
+    butterfly_move: { tex: 'butterfly_fly', fps: 10, repeat: -1 },
+    butterfly_attack: { tex: 'butterfly_cast', fps: 8, repeat: 0 },
+    butterfly_death: { tex: 'butterfly_death', fps: 6, repeat: 0 },
+    scorpion_move: { tex: 'scorpion_crawl', fps: 9, repeat: -1 },
+    scorpion_attack: { tex: 'scorpion_pinch', fps: 10, repeat: 0 },
+    scorpion_sting: { tex: 'scorpion_sting', fps: 5, repeat: 0 },
+    scorpion_death: { tex: 'scorpion_death', fps: 6, repeat: 0 },
+    fx_poison_dust: { tex: 'fx_poison_dust', fps: 8, repeat: 0 },
     campfire: { tex: 'campfire', fps: 8, repeat: -1 },
     fx_fire_breath: { tex: 'fx_fire_breath', fps: 12, repeat: -1 },
     fx_burning: { tex: 'fx_burning', fps: 8, repeat: -1 },

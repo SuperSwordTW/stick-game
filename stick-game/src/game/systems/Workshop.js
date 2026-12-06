@@ -6,6 +6,7 @@ import { WEAPONS } from '../data/weapons.js';
 import { GEMS, GEMS_MELEE_ONLY } from '../data/gems.js';
 
 export const REPAIR_COST = 3, CAMP_REPAIR_COST = 3, ARROW_COST = 1;
+export const PEDESTAL_COST = 15;   // branches to build a turret (塔台)
 
 export function repairSelf (game)
 {

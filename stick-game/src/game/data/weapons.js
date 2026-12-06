@@ -23,7 +23,11 @@ export const WEAPONS = {
     sniper_rifle: { name: '狙擊槍',   kind: 'ranged', pattern: 'single',  action: '遠距離單發，射速慢',   dmg: 65, cd: 1700, range: 1100, speed: 1600, proj: 'proj_bullet', gun: true },
     smg:          { name: '衝鋒槍', kind: 'ranged', pattern: 'auto',    action: '按住連續射擊',                 dmg: 5,  cd: 85,   range: 380, speed: 850, proj: 'proj_bullet', gun: true, hold: true, spread: 8 },
     rifle:        { name: '步槍',          kind: 'ranged', pattern: 'burst',   action: '中距離三連發',                dmg: 10, cd: 650,  range: 600, speed: 1000, proj: 'proj_bullet', gun: true, burst: 3 },
-    gatling_gun:  { name: '加特林機槍',    kind: 'ranged', pattern: 'gatling', action: '按住加速，然後高速掃射', dmg: 5, cd: 55, range: 480, speed: 950, proj: 'proj_bullet', gun: true, hold: true, spread: 10, revMs: 900 },
+    gatling_gun:  { name: '加特林機槍',    kind: 'ranged', pattern: 'gatling', action: '按住加速，然後高速掃射', dmg: 5, cd: 55, range: 480, speed: 950, proj: 'proj_bullet', gun: true, hold: true, spread: 10, revMs: 900,
+                    // overheat: `shots` shots in a row max it out, then it locks for `lock` ms
+                    // (`turretLock` on a pedestal) and has to spin up again; it cools by
+                    // `cool` (share of the bar) per second
+                    overheat: { shots: 55, cool: 0.35, lock: 2500, turretLock: 5000 } },
     shield:       { name: '盾牌',         kind: 'melee',  pattern: 'shield',  action: '按住右鍵格擋，點擊盾擊', dmg: 7, cd: 500, range: 60, arc: 90, knock: 220 },
     cheval:       { name: '拒馬', kind: 'structure', pattern: 'none', action: '尖刺路障：放置後擋住怪物', dmg: 6, cd: 600, hp: 160 }
 };

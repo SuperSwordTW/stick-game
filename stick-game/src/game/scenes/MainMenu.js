@@ -2,7 +2,7 @@ import { Scene } from 'phaser';
 import { button, titlePlank } from '../ui/widgets.js';
 import { openHelp } from '../ui/overlays.js';
 
-export const GAME_TITLE = '遊戲名稱';
+export const GAME_TITLE = '獨樹一枝';
 
 export class MainMenu extends Scene
 {

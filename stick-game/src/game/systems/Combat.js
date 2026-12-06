@@ -7,6 +7,7 @@ import { GEMS } from '../data/gems.js';
 
 const FX_DEPTH = 3000;
 const TURRET_MELEE_MULT = 1.15;
+const COOL_DELAY = 350;   // ms without firing before an overheating gun starts to cool
 
 export class Combat
 {
@@ -14,6 +15,68 @@ export class Combat
     {
         this.scene = scene;
         this.projectiles = [];
+        this.heat = new Map();   // weapon uid -> { v: 0..1, lock: ms left overheated }
+    }
+
+    // ---------------------------------------------------------------- overheat
+    // Guns with `overheat` (the gatling gun) heat up as they fire, whoever holds
+    // them: the heat belongs to the weapon, so it follows it from Zhizhi's hands
+    // onto a turret and back. Cooled in update(), so a paused world stays as is.
+    heatOf (item)
+    {
+        let h = this.heat.get(item.uid);
+        if (!h) this.heat.set(item.uid, h = { v: 0, lock: 0, idle: 0, oh: WEAPONS[item.id].overheat });
+        return h;
+    }
+
+    overheated (item) { return this.heatOf(item).lock > 0; }
+
+    // a shot was fired: returns true if this shot overheated the gun
+    // turret: fired from a pedestal, which keeps it locked longer (oh.turretLock)
+    addHeat (item, x, y, turret = false)
+    {
+        const oh = WEAPONS[item.id].overheat;
+        if (!oh) return false;
+        const h = this.heatOf(item);
+        h.v = Math.min(1, h.v + 1 / oh.shots);
+        h.idle = 0;
+        if (h.v < 1) return false;
+        h.lock = h.lockMax = turret ? (oh.turretLock ?? oh.lock) : oh.lock;
+        this.scene.floatText(x, y - 30, '過熱！');
+        this.ring(x, y, 22, 0xd8d8d8, 3, 400, false);
+        return true;
+    }
+
+    coolGuns (dt)
+    {
+        for (const [uid, h] of this.heat)
+        {
+            if (!h.oh) { this.heat.delete(uid); continue; }
+            if (h.lock > 0)
+            {
+                h.lock = Math.max(0, h.lock - dt);
+                h.v = h.lock / (h.lockMax || h.oh.lock);   // the bar drains while it's locked
+            }
+            else
+            {
+                // cools only once it has stopped firing for a moment
+                h.idle += dt;
+                if (h.idle > COOL_DELAY) h.v = Math.max(0, h.v - h.oh.cool * dt / 1000);
+            }
+            if (!h.v && !h.lock) this.heat.delete(uid);
+        }
+    }
+
+    // tint for a weapon sprite: hotter = redder, flashing while overheated
+    heatTint (item)
+    {
+        const h = item && this.heat.get(item.uid);
+        if (!h) return null;
+        if (h.lock > 0) return Math.floor(this.scene.time.now / 120) % 2 ? 0xff4a30 : 0xffa080;
+        if (h.v < 0.35) return null;
+        const k = (h.v - 0.35) / 0.65;   // white -> orange-red
+        const g = Math.round(255 - 150 * k), b = Math.round(255 - 200 * k);
+        return (255 << 16) | (g << 8) | b;
     }
 
     get enemies () { return this.scene.enemies; }
@@ -217,12 +280,13 @@ export class Combat
             dist: 0,
             item,
             hit: o.hit,   // burst animation where it hits or runs out of range
-            knock: o.knock ?? (item.id === 'sniper_rifle' ? 120 : 30)
+            knock: o.knock ?? (def.gun ? 0 : 30)   // bullets don't push monsters back; arrows / pebbles a little
         });
     }
 
     update (dt)
     {
+        this.coolGuns(dt);
         const s = dt / 1000;
         for (let i = this.projectiles.length - 1; i >= 0; i--)
         {

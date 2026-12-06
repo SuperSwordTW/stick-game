@@ -4,9 +4,43 @@
 import { Events } from 'phaser';
 import { BRANCH_IDS, BRANCHES, randomBranchId } from './data/branches.js';
 import { GEM_IDS } from './data/gems.js';
+import { DEV_MODE } from './dev.js';
 
 export const bus = new Events.EventEmitter();
-const SAVE_KEY = 'zhizhi-save-v1';
+// Dev mode keeps its own saves, so chapters opened through it never count as
+// reached in a normal game. (v2: v1 saves were polluted by dev-mode unlocks.)
+const KEY_SUFFIX = DEV_MODE ? '-dev' : '';
+const SAVE_KEY = 'zhizhi-save-v2' + KEY_SUFFIX;
+
+// Storage that can't lose progress mid-session: every write is kept in memory
+// too, and reads prefer it, so finishing a chapter always unlocks and opens the
+// next one even when the browser refuses to store it (storage full, private
+// mode ...). Then it is only lost on reload, with a warning in the console.
+const mem = {};
+const LEGACY_KEYS = ['zhizhi-save-v1', 'zhizhi-chapters-v1', 'zhizhi-unlocked-v1'];
+function store (key, value)
+{
+    mem[key] = value;
+    try { localStorage.setItem(key, value); return; }
+    catch { /* full? retry once after freeing what we no longer use */ }
+    try
+    {
+        for (const k of LEGACY_KEYS) localStorage.removeItem(k);
+        localStorage.setItem(key, value);
+    }
+    catch (e) { console.warn(`save: the browser refused to store ${key}; progress is kept until the page is reloaded`, e); }
+}
+function fetchKey (key)
+{
+    if (key in mem) return mem[key];
+    try { return localStorage.getItem(key); }
+    catch { return null; }
+}
+function drop (key)
+{
+    delete mem[key];
+    try { localStorage.removeItem(key); } catch { /* ignore */ }
+}
 
 let uidSeq = 1;
 
@@ -104,26 +138,43 @@ export function removeWeapon (uid)
 
 export function hasSave ()
 {
-    try { return !!localStorage.getItem(SAVE_KEY); }
-    catch { return false; }
+    return !!fetchKey(SAVE_KEY);
 }
 
 // The game is saved at the start of every chapter. The latest save is the
 // current run (retry / restart); every chapter's start is also kept so the
 // chapter select can replay any chapter reached so far.
-const CHAPTERS_KEY = 'zhizhi-chapters-v1';
+//
+// progress: true when a chapter was just cleared (dawn) and this is the next
+// chapter's start. Starts saved for chapters after it come from an older run
+// (the player went back and replayed an earlier chapter): they don't have what
+// was won since (gems, weapons ...), so they are dropped. Those chapters stay
+// unlocked and continue from this newer start (see loadChapter).
+const CHAPTERS_KEY = 'zhizhi-chapters-v2' + KEY_SUFFIX;
+const UNLOCK_KEY = 'zhizhi-unlocked-v2' + KEY_SUFFIX;
 
-export function save (extra = {})
+export function save (extra = {}, { progress = false } = {})
 {
+    // reaching a chapter unlocks it even if the rest of the save goes wrong
+    store(UNLOCK_KEY, String(Math.max(S().chapter, unlockedChapter())));
     try
     {
         const data = JSON.stringify({ ...S(), ...extra });
-        localStorage.setItem(SAVE_KEY, data);
+        store(SAVE_KEY, data);
         const starts = chapterStarts();
-        starts[S().chapter] = JSON.parse(data);
-        localStorage.setItem(CHAPTERS_KEY, JSON.stringify(starts));
+        const ch = S().chapter;
+        starts[ch] = JSON.parse(data);
+        if (progress) for (const k of Object.keys(starts)) if (Number(k) > ch) delete starts[k];
+        store(CHAPTERS_KEY, JSON.stringify(starts));
     }
     catch (e) { console.warn('save failed', e); }
+}
+
+// chapter the current run is on (the last save), or null
+export function currentChapter ()
+{
+    try { return JSON.parse(fetchKey(SAVE_KEY))?.chapter ?? null; }
+    catch { return null; }
 }
 
 function use (raw)
@@ -136,7 +187,7 @@ function use (raw)
 
 export function load ()
 {
-    try { return use(JSON.parse(localStorage.getItem(SAVE_KEY))); }
+    try { return use(JSON.parse(fetchKey(SAVE_KEY))); }
     catch { return null; }
 }
 
@@ -145,11 +196,11 @@ export function chapterStarts ()
 {
     try
     {
-        const starts = JSON.parse(localStorage.getItem(CHAPTERS_KEY)) || {};
+        const starts = JSON.parse(fetchKey(CHAPTERS_KEY)) || {};
         // saves from before the chapter select only hold the current run
         if (!Object.keys(starts).length)
         {
-            const cur = JSON.parse(localStorage.getItem(SAVE_KEY));
+            const cur = JSON.parse(fetchKey(SAVE_KEY));
             if (cur) starts[cur.chapter] = cur;
         }
         return starts;
@@ -160,15 +211,25 @@ export function chapterStarts ()
 // highest chapter index the player has reached
 export function unlockedChapter ()
 {
-    return Math.max(0, ...Object.keys(chapterStarts()).map(Number));
+    let stored = 0;
+    stored = Number(fetchKey(UNLOCK_KEY)) || 0;
+    return Math.max(0, stored, ...Object.keys(chapterStarts()).map(Number));
 }
 
 // Load the state saved at the start of chapter `idx` as the current run.
+// A chapter that was reached but whose start was dropped (see save) continues
+// from the latest earlier start, so nothing won since is lost.
 export function loadChapter (idx)
 {
-    const raw = chapterStarts()[idx];
+    const starts = chapterStarts();
+    let raw = starts[idx];
+    if (!raw && idx <= unlockedChapter())
+    {
+        const prev = Math.max(-1, ...Object.keys(starts).map(Number).filter(k => k < idx));
+        if (prev >= 0) raw = { ...starts[prev], chapter: idx, world: starts[prev].world };
+    }
     if (!raw) return null;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(raw)); } catch { /* ignore */ }
+    store(SAVE_KEY, JSON.stringify(raw));
     return use(raw);
 }
 
@@ -187,5 +248,33 @@ function migrateBranches (saved = {})
 
 export function clearSave ()
 {
-    try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+    drop(SAVE_KEY);
+}
+
+// ---------------------------------------------------------------- infinity
+// Clearing the last chapter unlocks infinity mode and keeps what the player
+// had at that dawn (weapons, materials, the camp's structures): every infinity
+// run starts from a fresh copy of it. Never touches the chapter saves.
+const INFINITY_KEY = 'zhizhi-infinity-v1' + KEY_SUFFIX;
+
+export function saveInfinityStart (extra = {})
+{
+    try { store(INFINITY_KEY, JSON.stringify({ ...S(), ...extra })); }
+    catch (e) { console.warn('infinity save failed', e); }
+}
+
+export function infinityUnlocked ()
+{
+    return DEV_MODE || !!fetchKey(INFINITY_KEY);
+}
+
+// Make the infinity start the current state. Returns true if it came with a
+// saved world (false: dev mode before any clear, a fresh state).
+export function loadInfinity (chapter)
+{
+    let raw = null;
+    try { raw = JSON.parse(fetchKey(INFINITY_KEY)); } catch { /* none */ }
+    if (!raw) { state.current = newState(chapter); changed(); return false; }
+    use({ ...raw, chapter });
+    return !!raw.world;
 }
